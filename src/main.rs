@@ -49,6 +49,16 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             req.as_reader().take(4096).read_to_string(&mut body)?;
             let f = |k| field(&body, k).map(|v| clean(&v)).unwrap_or_default();
             let (id, name) = (f("id").to_uppercase(), f("name"));
+            if is_duplicate(&rows(), &id) {
+                return req.respond(html(&page(
+                    "Đã có thông tin",
+                    &format!(
+                        "Staff ID {} đã được ghi nhận trước đó, không cần nhập lại.",
+                        esc(&id)
+                    ),
+                    false,
+                )));
+            }
             if id.is_empty() || name.is_empty() {
                 return req.respond(html(&page(
                     "Thiếu thông tin",
@@ -88,7 +98,13 @@ fn handle(mut req: Request) -> std::io::Result<()> {
     }
 }
 
+/// Staff ID is unique: the first entry wins, later ones are dropped.
+fn is_duplicate(rows: &[[String; 3]], id: &str) -> bool {
+    rows.iter().any(|r| r[1] == id)
+}
+
 fn rows() -> Vec<[String; 3]> {
+    let mut seen = std::collections::HashSet::new();
     fs::read_to_string(data_file())
         .unwrap_or_default()
         .lines()
@@ -96,6 +112,8 @@ fn rows() -> Vec<[String; 3]> {
             let mut p = l.splitn(3, '\t').map(str::to_string);
             Some([p.next()?, p.next()?, p.next()?])
         })
+        // Older data may hold repeats: keep the first entry per Staff ID.
+        .filter(|r| seen.insert(r[1].clone()))
         .collect()
 }
 
@@ -253,6 +271,13 @@ mod tests {
         assert_eq!(field(body, "name").unwrap(), "Nguyễn Văn A");
         assert_eq!(url_decode("50%"), "50%");
         assert_eq!(clean(" a\tb \n c "), "a b c");
+    }
+
+    #[test]
+    fn duplicate_staff_id() {
+        let rows = vec![["t".into(), "ASWVN083".into(), "A".into()]];
+        assert!(is_duplicate(&rows, "ASWVN083"));
+        assert!(!is_duplicate(&rows, "ASWVN084"));
     }
 
     #[test]
