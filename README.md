@@ -1,11 +1,15 @@
 # ASW Event
 
-Tool check-in bằng QR: Staff ID + Họ và tên, export Excel.
+QR check-in for events: Staff ID (ASWVN + digits) and full name, prizes, lucky draw, Excel export.
 
-1. Chạy `asw-event.exe` (có thể để shortcut ngoài Desktop). Trình duyệt sẽ mở trang có mã QR.
-   Lần đầu Windows hỏi tường lửa: chọn **Private networks** → Allow.
-2. Người dùng kết nối điện thoại vào **cùng Wi-Fi** với laptop, quét QR, rồi nhập Staff ID và Họ và tên.
-3. Bấm **Export Excel** để tải file `.xlsx` tổng hợp.
+1. Run `asw-event.exe` (put a shortcut on the Desktop). The browser opens the admin page with the QR code.
+   On first run, Windows Firewall asks: choose **Private networks** → Allow.
+2. Participants connect their phone to the **same Wi-Fi** as the laptop, scan the QR code and enter their Staff ID number and full name.
+   Each Staff ID can register only once.
+3. **Prizes**: add each prize with its value and quantity.
+4. **Lucky Draw**: pick a prize and click **Spin**. Nobody wins the same prize twice; tick
+   "Previous winners can win again" to let earlier winners into the draw.
+5. **Export Excel**: sheet *Participants* (with a Note column showing prizes won) and sheet *Winners*.
 
-Dữ liệu được lưu dạng text trong `asw-event-data.txt`, cùng thư mục với exe.
-Trang admin (QR, danh sách, export) chỉ mở được trên chính laptop đó.
+Data is kept as text files next to the exe: `asw-event-data.txt`, `asw-event-prizes.txt`, `asw-event-winners.txt`.
+The admin page only opens on the laptop itself.
