@@ -8,6 +8,7 @@
 :root{--card:rgba(255,255,255,.94);--ink:#1d1b3a;--muted:#6b6a86;--blue:#2563eb;--gold:#f5b400;--red:#ef3b3b;--fs:clamp(12px,0.95vw,22px)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
+body.custom{background:linear-gradient(rgba(10,5,40,.35),rgba(10,5,40,.35)),var(--bg) center/cover no-repeat fixed}
 body{font-family:"Segoe UI",system-ui,sans-serif;font-size:var(--fs);color:var(--ink);background:radial-gradient(circle at 50% 30%,#6d4bff 0%,#3b1d9a 45%,#1a0f55 100%);overflow:hidden}
 button{font:inherit;cursor:pointer;border:0;border-radius:.7em;padding:.55em 1.1em;color:#fff;background:#2d2470;display:inline-flex;align-items:center;gap:.4em}
 button:disabled{opacity:.6;cursor:default}
@@ -27,7 +28,14 @@ header .tools button{background:rgba(255,255,255,.12);border:1px solid rgba(255,
 .qr svg{height:100%;max-height:34vh;width:auto;background:#fff;border-radius:.6em;padding:.4em}
 .url{text-align:center;background:#f1f1f7;border-radius:999px;padding:.4em;font-weight:600}
 .wheelbox{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;position:relative}
-.wheelwrap{position:relative;height:100%;max-height:62vh;aspect-ratio:1}
+.wheelwrap{position:relative;flex:1;min-height:0;max-height:62vh;aspect-ratio:1}
+.now{color:#fff;text-align:center;font-weight:800;font-size:1.5em;margin-bottom:1vh;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.now b{color:#ffd96b}
+.again{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:3em;font-weight:900;color:#fff;text-shadow:0 0 2vh #ff3d7f;pointer-events:none;opacity:0;transition:opacity .3s;z-index:3}
+.again.show{opacity:1}
+tr.nextrow td{background:#e0f2fe;font-weight:700}
+.mini{padding:.15em .45em;background:#eef0f7;color:#333;font-size:.85em;margin-left:.15em}
+.prizes{max-height:22vh;overflow:auto}
 .wheelwrap svg{width:100%;height:100%;transition:transform 5.5s cubic-bezier(.12,.67,.12,1);filter:drop-shadow(0 0 2vh rgba(255,200,60,.55))}
 .pointer{position:absolute;top:-1.5%;left:50%;transform:translateX(-50%);width:0;height:0;border-left:1.6vh solid transparent;border-right:1.6vh solid transparent;border-top:3.2vh solid var(--red);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));z-index:2}
 .hub{position:absolute;inset:36%;border-radius:50%;background:radial-gradient(#8b1d1d,#4a0b0b);border:.5vh solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffd96b;font-weight:900;text-align:center;line-height:1.05;font-size:1.4em}
@@ -54,8 +62,8 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
 .add{width:100%;justify-content:center;background:var(--blue);margin:.6em 0}
 .prizes{max-height:18vh;overflow:auto}
 .controls{display:flex;justify-content:center;align-items:center;gap:1em;padding-bottom:1vh}
-#spin{font-size:2.1em;font-weight:900;padding:.35em 1.6em;border-radius:999px;background:linear-gradient(#ff6b4a,#e0261b);border:3px solid #ffd36b;box-shadow:0 0 2.5vh rgba(255,120,60,.8)}
-.ghost{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.45);font-size:1.15em}
+#spin{white-space:nowrap;font-size:2.1em;font-weight:900;padding:.35em 1.6em;border-radius:999px;background:linear-gradient(#ff6b4a,#e0261b);border:3px solid #ffd36b;box-shadow:0 0 2.5vh rgba(255,120,60,.8)}
+.ghost{white-space:nowrap;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.45);font-size:1.15em}
 .check{display:flex;align-items:center;gap:.5em;margin:.7em 0;font-weight:400}
 .check input{width:auto;margin:0}
 #status{width:100%;justify-content:center;font-size:1.6em;font-weight:800;padding:.5em;background:linear-gradient(#22a447,#147a31);border-radius:.8em;cursor:default}
@@ -99,9 +107,11 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
     </section>
 
     <section class="wheelbox">
+      <div class="now" id="now"></div>
       <div class="wheelwrap">
         <div class="pointer"></div>
         <svg id="wheel" viewBox="-110 -110 220 220"></svg>
+        <div class="again" id="again">🔁 One more spin!</div>
         <div class="hub"><span>🎁</span><span>LUCKY<br>DRAW</span><span>★★★</span></div>
       </div>
     </section>
@@ -122,10 +132,11 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
       <form class="row" id="prizeForm">
         <label>Prize Name<input name="name" required maxlength="60" placeholder="e.g. First Prize"></label>
         <label>Value<input name="value" maxlength="60" placeholder="e.g. iPhone 16"></label>
-        <label style="flex:.5">Quantity<input name="qty" type="number" min="1" value="1" required></label>
+        <label style="flex:.5">Qty<input name="qty" type="number" min="1" value="1" required></label>
+        <label style="flex:.5" title="Spin again automatically before stopping">Spins<select name="spins"><option>1</option><option>2</option><option>3</option></select></label>
       </form>
       <button class="add" form="prizeForm">＋ Add Prize</button>
-      <div class="prizes"><table><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Winner</th></tr></thead><tbody id="prizeRows"></tbody></table></div>
+      <div class="prizes"><table><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Spins</th><th>Winner</th><th></th></tr></thead><tbody id="prizeRows"></tbody></table></div>
     </section>
 
     <section class="controls">
@@ -136,7 +147,7 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
 
     <section class="card">
       <h2>🎯 Lucky Draw Settings</h2>
-      <label style="font-weight:600">Select Prize<select id="prize"></select></label>
+      <label style="font-weight:600">Select Prize<select id="prize" onchange="showNow()"></select></label>
       <label class="check"><input type="checkbox" id="repeat"> Previous winners can win again</label>
       <button id="status" disabled>✔ Ready</button>
     </section>
@@ -157,6 +168,8 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
   <form class="pop" id="settingsForm" style="text-align:left">
     <h2 style="margin-top:0">⚙ Settings</h2>
     <label style="font-weight:600">Event title<input id="titleInput" maxlength="80"></label>
+    <label style="font-weight:600;display:block;margin-top:1em">Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
+    <button type="button" class="skip" style="margin-top:.6em" onclick="setBg(null)">Use default background</button>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
   </form>
 </div>
@@ -166,26 +179,27 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let state = {people: [], prizes: []}, lastJson = '', known = null, order = null, spinning = false, angle = 0;
 
-// Wheel slices are the prizes still left (repeated to fill the wheel); the server picks the result.
-const COLORS = ['#ff3d7f','#ff5a36','#ff9f1c','#ffd23f','#7bd389','#2bb673','#18a0d6','#3a6ff7','#7b4dff','#c03fe0'];
-let slices = [], wheelKey = null;
-function drawWheel() {
-  const left = state.prizes.filter(p => p.winners.length < p.qty).map(p => p.name);
-  const names = left.length ? left : ['🎁'];
-  const key = names.join('\u0001');
-  if (key === wheelKey) return;
-  wheelKey = key;
-  slices = [];
-  while (slices.length < 8) slices.push(...names);
+// Wheel slices show staff names; the winner (picked by the server) is placed on one slice.
+const COLORS = ['#ff3d7f','#ff5a36','#ff9f1c','#e6b800','#2bb673','#18a0d6','#3a6ff7','#7b4dff','#c03fe0','#0f9d8a','#e0457b','#5b6ee1'];
+let slices = [];
+function sample(n, must) {
+  const pool = state.people.filter(p => !p.absent).map(p => p.name);
+  const out = [];
+  for (let i = 0; i < n && pool.length; i++) out.push(pool[Math.floor(Math.random() * pool.length)]);
+  while (out.length < n) out.push('🎁');
+  if (must) out[Math.floor(Math.random() * n)] = must;
+  return out;
+}
+function drawWheel(names) {
+  slices = names;
   const n = slices.length, r = 100, svg = ['<circle r="108" fill="#f5b400"/><circle r="103" fill="#7a1010"/>'];
   slices.forEach((name, i) => {
     const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
     const p = a => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
-    const color = COLORS[(names.indexOf(name) * 3 + i) % COLORS.length];
-    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${color}" stroke="#fff" stroke-width="1"/>`);
+    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${COLORS[i % COLORS.length]}" stroke="#fff" stroke-width="1"/>`);
     const deg = ((a0 + a1) / 2) * 180 / Math.PI;
-    const label = name.length > 14 ? name.slice(0, 13) + '…' : name;
-    svg.push(`<g transform="rotate(${deg.toFixed(1)})"><text x="62" y="0" font-size="${n > 12 ? 7 : 9}" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central" stroke="rgba(0,0,0,.35)" stroke-width=".6" paint-order="stroke">${esc(label)}</text></g>`);
+    const label = name.length > 16 ? name.slice(0, 15) + '…' : name;
+    svg.push(`<g transform="rotate(${deg.toFixed(1)})"><text x="64" y="0" font-size="7.5" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central" stroke="rgba(0,0,0,.35)" stroke-width=".5" paint-order="stroke">${esc(label)}</text></g>`);
   });
   for (let i = 0; i < 24; i++) {
     const a = i / 24 * 2 * Math.PI;
@@ -193,6 +207,8 @@ function drawWheel() {
   }
   $('wheel').innerHTML = svg.join('');
 }
+const nextPrize = () => state.prizes.find(p => p.winners.length < p.qty);
+const chosenPrize = () => state.prizes.find(p => p.name === $('prize').value) || nextPrize();
 
 async function load(force) {
   try {
@@ -201,13 +217,15 @@ async function load(force) {
     lastJson = text; state = JSON.parse(text);
   } catch { return; }
   $('title').textContent = state.title; document.title = state.title;
+  document.body.classList.toggle('custom', !!state.bg);
+  if (state.bg) document.body.style.setProperty('--bg', `url('/bg?v=${state.bg}')`);
   const ids = new Set(state.people.map(p => p.id));
   const fresh = known ? state.people.filter(p => !known.has(p.id)) : [];
   known = ids;
   if (order) order = order.filter(id => ids.has(id)).concat(state.people.map(p => p.id).filter(id => !order.includes(id)));
   renderList(new Set(fresh.map(p => p.id)));
   renderPrizes();
-  if (!spinning) drawWheel();
+  if (!spinning && !slices.length && state.people.length) drawWheel(sample(12));
   fresh.forEach(welcome);
 }
 
@@ -229,10 +247,27 @@ function renderList(fresh) {
 }
 
 function renderPrizes() {
-  const sel = $('prize'), cur = sel.value;
-  $('prizeRows').innerHTML = state.prizes.map((p, i) => `<tr><td>${i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td class="n">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td></tr>`).join('');
-  sel.innerHTML = '<option value="">🎲 Random prize</option>' + state.prizes.map(p => `<option ${p.winners.length >= p.qty ? 'disabled' : ''}>${esc(p.name)}</option>`).join('');
-  sel.value = state.prizes.some(p => p.name === cur && p.winners.length < p.qty) ? cur : '';
+  const sel = $('prize'), cur = sel.value, next = nextPrize();
+  $('prizeRows').innerHTML = state.prizes.map((p, i) => {
+    const done = p.winners.length >= p.qty, isNext = next && p.name === next.name;
+    const del = p.winners.length ? '' : `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
+    return `<tr class="${isNext ? 'nextrow' : ''}"><td>${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td class="n">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
+      `<td style="white-space:nowrap"><button class="mini" title="Move up" onclick="prizeAct('move','${i}','up')">↑</button><button class="mini" title="Move down" onclick="prizeAct('move','${i}','down')">↓</button>${del}</td></tr>`;
+  }).join('');
+  sel.innerHTML = `<option value="">▶ Next in order${next ? ': ' + esc(next.name) : ' (all drawn)'}</option>` +
+    state.prizes.filter(p => p.winners.length < p.qty).map(p => `<option>${esc(p.name)}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  if (!spinning) showNow();
+}
+function showNow() {
+  const p = chosenPrize();
+  $('now').innerHTML = p ? `Now drawing: <b>${esc(p.name)}</b>${p.value ? ' – ' + esc(p.value) : ''} <small>(${p.winners.length + 1}/${p.qty})</small>` : (state.prizes.length ? 'All prizes have been drawn 🎉' : 'Add prizes to start');
+}
+async function prizeAct(act, i, dir) {
+  const p = state.prizes[+i];
+  if (act === 'delete' && !confirm(`Delete prize "${p.name}"?`)) return;
+  await fetch('/prize/' + act, {method: 'POST', body: new URLSearchParams({name: p.name, dir: dir || ''})});
+  load(true);
 }
 
 // Slow endless scroll of the staff list; hovering pauses it so people can scroll by hand.
@@ -271,22 +306,32 @@ function shuffle() {
   order = ids; renderList(new Set());
 }
 
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function turnTo(index, extraTurns, secs) {
+  const center = (index + 0.5) * 360 / slices.length;
+  angle += 360 * extraTurns + ((((-center - angle) % 360) + 360) % 360);
+  $('wheel').style.transition = `transform ${secs}s cubic-bezier(.12,.67,.12,1)`;
+  $('wheel').style.transform = `rotate(${angle}deg)`;
+}
 async function spin() {
   if (spinning) return;
-  if (!state.prizes.some(p => p.winners.length < p.qty)) return status('Add a prize first');
+  const p = chosenPrize();
+  if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
   spinning = true; $('spin').disabled = true; status('Spinning…');
-  const body = new URLSearchParams({prize: $('prize').value, repeat: $('repeat').checked ? 'on' : ''});
+  const body = new URLSearchParams({prize: p.name, repeat: $('repeat').checked ? 'on' : ''});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { spinning = false; $('spin').disabled = false; return status(text); }
   const [prize, id, name] = text.split('\t');
-  // Land the pointer (top) on a slice of the won prize.
-  const hits = slices.map((s, i) => s === prize ? i : -1).filter(i => i >= 0);
-  const i = hits.length ? hits[Math.floor(Math.random() * hits.length)] : 0;
-  const center = (i + 0.5) * 360 / slices.length;
-  angle += 360 * 6 + ((((-center - angle) % 360) + 360) % 360);
-  $('wheel').style.transform = `rotate(${angle}deg)`;
-  await new Promise(r => setTimeout(r, 5700));
-  spinning = false; $('spin').disabled = false;
+  drawWheel(sample(12, name));
+  // Extra spins: slow down as if stopping, then take off again before the real stop.
+  for (let k = 1; k < p.spins; k++) {
+    turnTo(Math.floor(Math.random() * slices.length), 5, 5);
+    await wait(4200);
+    $('again').classList.add('show'); await wait(900); $('again').classList.remove('show');
+  }
+  turnTo(slices.indexOf(name), 6, 5.5);
+  await wait(5700);
+  spinning = false; $('spin').disabled = false; showNow();
   $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
   $('skipBtn').disabled = false;
   $('skipBtn').onclick = async () => {
@@ -324,8 +369,16 @@ function openSettings() { $('titleInput').value = state.title; $('settings').cla
 $('settingsForm').onsubmit = async e => {
   e.preventDefault();
   await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value})});
+  const file = $('bgInput').files[0];
+  if (file) await setBg(file);
   hide('settings'); load(true);
 };
+
+async function setBg(file) {
+  if (file && file.size > 15 * 1024 * 1024) return alert('Image is larger than 15 MB.');
+  await fetch('/background', {method: 'POST', body: file || ''});
+  $('bgInput').value = ''; hide('settings'); load(true);
+}
 
 $('prizeForm').onsubmit = async e => {
   e.preventDefault();

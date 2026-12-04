@@ -10,9 +10,10 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 const PORT: u16 = 8090;
 const PEOPLE: &str = "asw-event-data.txt"; // time, staff id, name
-const PRIZES: &str = "asw-event-prizes.txt"; // prize, quantity, value
+const PRIZES: &str = "asw-event-prizes.txt"; // prize, quantity, value, spins (in draw order)
 const WINNERS: &str = "asw-event-winners.txt"; // time, prize, staff id
 const SETTINGS: &str = "asw-event-title.txt"; // event title shown on the admin page
+const BG: &str = "asw-event-background.img"; // custom admin background image
 const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped winners)
 
 type Row = Vec<String>;
@@ -33,6 +34,25 @@ fn read(file: &str, cols: usize) -> Vec<Row> {
         .map(|l| l.splitn(cols, '\t').map(str::to_string).collect::<Row>())
         .filter(|r| r.len() == cols)
         .collect()
+}
+
+/// Prizes in draw order; older files have no spins column, so it defaults to 1.
+fn prizes() -> Vec<Row> {
+    let mut v = read(PRIZES, 3);
+    for p in &mut v {
+        let (value, spins) = match p[2].split_once('\t') {
+            Some((v, s)) => (v.to_string(), s.to_string()),
+            None => (p[2].clone(), "1".into()),
+        };
+        p[2] = value;
+        p.push(spins);
+    }
+    v
+}
+
+fn write_all(file: &str, rows: &[Row]) -> std::io::Result<()> {
+    let text: String = rows.iter().map(|r| r.join("\t") + "\n").collect();
+    fs::write(path(file), text)
 }
 
 fn append(file: &str, fields: &[&str]) -> std::io::Result<()> {
@@ -72,6 +92,21 @@ fn open(url: &str) {
 fn handle(mut req: Request) -> std::io::Result<()> {
     let local = req.remote_addr().is_some_and(|a| a.ip().is_loopback());
     let url = req.url().split('?').next().unwrap_or("").to_string();
+    if url == "/background" && local && *req.method() == Method::Post {
+        // Raw image bytes; an empty body removes the custom background.
+        let mut img = Vec::new();
+        req.as_reader().take(15 << 20).read_to_end(&mut img)?;
+        if img.is_empty() {
+            let _ = fs::remove_file(path(BG));
+        } else {
+            fs::write(path(BG), img)?;
+        }
+        return req.respond(Response::empty(204));
+    }
+    if url == "/bg" && local {
+        let img = fs::read(path(BG)).unwrap_or_default();
+        return req.respond(Response::from_data(img).with_header(hdr("Cache-Control", "no-cache")));
+    }
     let mut body = String::new();
     if *req.method() == Method::Post {
         req.as_reader().take(4096).read_to_string(&mut body)?;
@@ -125,18 +160,46 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         (Method::Post, "/prize") if local => {
             let (name, value) = (f("name"), f("value"));
             let qty = f("qty").parse::<u32>().unwrap_or(0);
-            if !name.is_empty() && qty > 0 && !read(PRIZES, 3).iter().any(|p| p[0] == name) {
-                append(PRIZES, &[&name, &qty.to_string(), &value])?;
+            let spins = f("spins").parse::<u32>().unwrap_or(1).clamp(1, 5);
+            if !name.is_empty() && qty > 0 && !prizes().iter().any(|p| p[0] == name) {
+                append(
+                    PRIZES,
+                    &[&name, &qty.to_string(), &value, &spins.to_string()],
+                )?;
+            }
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/prize/move") if local => {
+            let mut all = prizes();
+            if let Some(i) = all.iter().position(|p| p[0] == f("name")) {
+                let j = if f("dir") == "up" {
+                    i.checked_sub(1)
+                } else {
+                    Some(i + 1)
+                };
+                if let Some(j) = j.filter(|j| *j < all.len()) {
+                    all.swap(i, j);
+                    write_all(PRIZES, &all)?;
+                }
+            }
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/prize/delete") if local => {
+            // Only prizes nobody has won yet, so results never point at a missing prize.
+            let name = f("name");
+            if !read(WINNERS, 3).iter().any(|w| w[1] == name) {
+                let all: Vec<Row> = prizes().into_iter().filter(|p| p[0] != name).collect();
+                write_all(PRIZES, &all)?;
             }
             req.respond(Response::empty(204))
         }
         (Method::Post, "/draw") if local => {
             let winners = read(WINNERS, 3);
-            let prizes = read(PRIZES, 3);
-            // Empty prize = "Random prize": the wheel picks one of the prizes still left.
+            let prizes = prizes();
+            // Empty prize = the next one in the organiser's order.
             let prize = match f("prize") {
                 p if !p.is_empty() => p,
-                _ => random_prize(&prizes, &winners, random()).unwrap_or_default(),
+                _ => next_prize(&prizes, &winners).unwrap_or_default(),
             };
             let absent = read(ABSENT, 3);
             let present: Vec<Row> = people()
@@ -167,20 +230,14 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             let mut winners = read(WINNERS, 3);
             if let Some(i) = winners.iter().position(|w| w[1] == prize && w[2] == id) {
                 winners.remove(i);
-                let text: String = winners.iter().map(|w| w.join("\t") + "\n").collect();
-                fs::write(path(WINNERS), text)?;
+                write_all(WINNERS, &winners)?;
                 append(ABSENT, &[&now(), &prize, &id])?;
             }
             req.respond(Response::empty(204))
         }
         (Method::Get, "/export") if local => {
-            let bytes = xlsx(
-                &people(),
-                &read(PRIZES, 3),
-                &read(WINNERS, 3),
-                &read(ABSENT, 3),
-            )
-            .map_err(std::io::Error::other)?;
+            let bytes = xlsx(&people(), &prizes(), &read(WINNERS, 3), &read(ABSENT, 3))
+                .map_err(std::io::Error::other)?;
             let name = chrono::Local::now().format("ASW-Event-%Y%m%d-%H%M.xlsx");
             req.respond(
                 Response::from_data(bytes)
@@ -273,25 +330,15 @@ fn note(winners: &[Row], absent: &[Row], id: &str) -> String {
     out.join(" | ")
 }
 
-/// A prize with draws left, weighted by how many are left.
-fn random_prize(prizes: &[Row], winners: &[Row], rnd: u64) -> Option<String> {
-    let left: Vec<(&Row, u64)> = prizes
+/// First prize, in the organiser's order, that still has draws left.
+fn next_prize(prizes: &[Row], winners: &[Row]) -> Option<String> {
+    prizes
         .iter()
-        .map(|p| {
-            let used = winners.iter().filter(|w| w[1] == p[0]).count() as u64;
-            (p, p[1].parse::<u64>().unwrap_or(0).saturating_sub(used))
+        .find(|p| {
+            let used = winners.iter().filter(|w| w[1] == p[0]).count();
+            used < p[1].parse().unwrap_or(0)
         })
-        .filter(|(_, n)| *n > 0)
-        .collect();
-    let total: u64 = left.iter().map(|(_, n)| n).sum();
-    let mut k = rnd.checked_rem(total)?;
-    for (p, n) in left {
-        if k < n {
-            return Some(p[0].clone());
-        }
-        k -= n;
-    }
-    None
+        .map(|p| p[0].clone())
 }
 
 /// Prize names this Staff ID won, for the list highlight and the Excel Note column.
@@ -379,8 +426,7 @@ fn title() -> String {
 
 /// Everything the admin page shows, polled every few seconds.
 fn state_json() -> String {
-    let (people, prizes, winners, absent) =
-        (people(), read(PRIZES, 3), read(WINNERS, 3), read(ABSENT, 3));
+    let (people, prizes, winners, absent) = (people(), prizes(), read(WINNERS, 3), read(ABSENT, 3));
     let name_of = |id: &str| {
         people
             .iter()
@@ -411,17 +457,24 @@ fn state_json() -> String {
                 .map(|w| format!("{{\"id\":{},\"name\":{}}}", js(&w[2]), js(&name_of(&w[2]))))
                 .collect();
             format!(
-                "{{\"name\":{},\"qty\":{},\"value\":{},\"winners\":[{}]}}",
+                "{{\"name\":{},\"qty\":{},\"value\":{},\"spins\":{},\"winners\":[{}]}}",
                 js(&p[0]),
                 p[1].parse::<u32>().unwrap_or(0),
                 js(&p[2]),
+                p[3].parse::<u32>().unwrap_or(1),
                 ws.join(",")
             )
         })
         .collect();
     format!(
-        "{{\"title\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"title\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
         js(&title()),
+        // Modified time doubles as a cache-buster for /bg; 0 = default background.
+        fs::metadata(path(BG))
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs()),
         ppl.join(","),
         prz.join(",")
     )
@@ -579,16 +632,17 @@ mod tests {
     }
 
     #[test]
-    fn random_prize_weights() {
-        let prizes = vec![row("First", "1", ""), row("Second", "2", "")];
-        let won = vec![row("t", "First", "A1")];
-        // First is used up, so every pick is Second.
-        for r in 0..5 {
-            assert_eq!(random_prize(&prizes, &won, r).unwrap(), "Second");
-        }
-        assert_eq!(random_prize(&prizes, &[], 0).unwrap(), "First");
-        assert_eq!(random_prize(&prizes, &[], 2).unwrap(), "Second");
-        assert!(random_prize(&[], &[], 3).is_none());
+    fn next_prize_in_order() {
+        let prizes = vec![row("Special", "1", ""), row("First", "2", "")];
+        assert_eq!(next_prize(&prizes, &[]).unwrap(), "Special");
+        let won = vec![row("t", "Special", "A1")];
+        assert_eq!(next_prize(&prizes, &won).unwrap(), "First");
+        let all = vec![
+            row("t", "Special", "A1"),
+            row("t", "First", "B"),
+            row("t", "First", "C"),
+        ];
+        assert!(next_prize(&prizes, &all).is_none());
     }
 
     #[test]
