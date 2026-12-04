@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lucky Draw</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:"Segoe UI",system-ui,sans-serif;color:#1d1b3a;background:radial-gradient(circle at 50% 0%,#7c5cff 0%,#4b23c8 40%,#1f0f66 100%);padding:16px 16px 32px}
+header{text-align:center;color:#fff;margin:6px 0 14px}
+header .trophy{font-size:40px;line-height:1}
+header .t{font-size:18px;font-weight:700;font-style:italic;opacity:.95}
+header .ld{font-size:34px;font-weight:900;font-style:italic;color:#ffd24a;text-shadow:0 3px 0 #b45309,0 6px 14px rgba(0,0,0,.4)}
+.card{background:rgba(255,255,255,.96);border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.3);margin-bottom:14px}
+.ok{border:3px solid #22c55e}
+.head{margin:-16px -16px 12px;padding:12px 16px;border-radius:15px 15px 0 0;color:#fff;font-weight:800;font-size:18px;text-align:center}
+.head small{display:block;font-weight:500;font-size:13px;opacity:.95}
+.green{background:linear-gradient(#22c55e,#15803d)}
+.purple{background:linear-gradient(#8b5cf6,#6d28d9)}
+.red{background:linear-gradient(#ef4444,#b91c1c)}
+label{display:block;font-weight:700;margin:12px 0 6px}
+label b{color:#e11d48}
+input{width:100%;padding:13px;font-size:17px;border:1px solid #cfd0e0;border-radius:10px;background:#fff}
+.sid{display:flex;align-items:center;border:1px solid #cfd0e0;border-radius:10px;background:#fff}
+.sid span{padding-left:13px;font-weight:800;font-size:17px}
+.sid input{border:0;padding-left:2px;outline:none;background:transparent}
+.sid:focus-within{outline:2px solid #6d28d9}
+.btn{display:block;width:100%;margin-top:16px;padding:15px;font-size:19px;font-weight:800;border:0;border-radius:999px;color:#fff;background:linear-gradient(#22c55e,#15803d);box-shadow:0 6px 16px rgba(21,128,61,.45)}
+.btn:disabled{opacity:.6}
+.spin{background:linear-gradient(#ff6b4a,#e0261b);border:3px solid #ffd36b;font-size:26px;box-shadow:0 0 22px rgba(255,120,60,.8);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.04)}}
+.err{color:#b91c1c;font-weight:600;margin-top:10px}
+.pills{display:flex;justify-content:space-between;gap:8px;margin-bottom:14px}
+.pill{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:7px 14px;font-weight:700}
+.big{font-size:22px;font-weight:900;text-align:center;margin:6px 0}
+.muted{color:#6b6a86;text-align:center}
+.wheel{display:block;width:min(70vw,280px);margin:6px auto 14px;animation:turn 18s linear infinite;filter:drop-shadow(0 0 14px rgba(255,200,60,.55))}
+@keyframes turn{to{transform:rotate(360deg)}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="trophy">🏆</div><div class="t" id="title">ASW Event</div><div class="ld">Lucky Draw</div></header>
+
+<section class="card ok" id="winCard" hidden>
+  <div class="head green">🎉 Congratulations!</div>
+  <div class="big" id="winText"></div>
+  <button class="btn spin" id="spinBtn" hidden>▶ Spin the next prize</button>
+  <div class="muted" id="spinInfo"></div>
+</section>
+
+<section class="card" id="regCard" hidden>
+  <div class="head purple">Register for the Lucky Draw<small id="closeInfo"></small></div>
+  <form id="form">
+    <label for="id">Staff ID <b>*</b></label>
+    <div class="sid"><span>ASWVN</span><input id="id" name="id" required minlength="3" maxlength="10" pattern="[0-9]{3,10}" inputmode="numeric" placeholder="083" autocomplete="off" title="Numbers only, at least 3 digits"></div>
+    <label for="name">Full Name <b>*</b></label>
+    <input id="name" name="name" required maxlength="80" autocomplete="name">
+    <button class="btn" id="submit">✔ Register Now</button>
+    <div class="err" id="err"></div>
+  </form>
+</section>
+
+<section class="card" id="closedCard" hidden>
+  <div class="head red">Registration is closed</div>
+  <p class="muted">Thank you! Registration for this event has ended.</p>
+</section>
+
+<section class="card ok" id="meCard" hidden>
+  <div class="head green">✔ You're registered!<small>Good luck in the Lucky Draw</small></div>
+  <div class="big" id="meName"></div>
+  <div class="muted" id="meId"></div>
+</section>
+
+<div class="pills"><span class="pill">👥 Registered: <b id="count">0</b></span><span class="pill" id="timer" hidden></span></div>
+
+<svg class="wheel" viewBox="-110 -110 220 220" id="wheel"></svg>
+
+<section class="card" id="drawCard">
+  <div class="muted">Now drawing</div>
+  <div class="big" id="next">–</div>
+  <div class="muted" id="last"></div>
+</section>
+
+
+<script>
+const $ = id => document.getElementById(id);
+let st = null;
+(function wheel() {
+  const c = ['#ff3d7f','#ff5a36','#ff9f1c','#e6b800','#2bb673','#18a0d6','#3a6ff7','#7b4dff','#c03fe0','#0f9d8a'], n = c.length, r = 100;
+  const svg = ['<circle r="108" fill="#f5b400"/>'];
+  c.forEach((col, i) => {
+    const a0 = i / n * 2 * Math.PI, a1 = (i + 1) / n * 2 * Math.PI, p = a => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`, am = (a0 + a1) / 2;
+    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${col}" stroke="#fff"/><text x="${(68 * Math.cos(am)).toFixed(1)}" y="${(68 * Math.sin(am)).toFixed(1)}" font-size="18" text-anchor="middle" dominant-baseline="central">🎁</text>`);
+  });
+  svg.push('<circle r="30" fill="#7a1010" stroke="#f5b400" stroke-width="4"/><text y="-6" font-size="10" font-weight="900" fill="#ffd96b" text-anchor="middle" dominant-baseline="central">LUCKY</text><text y="7" font-size="10" font-weight="900" fill="#ffd96b" text-anchor="middle" dominant-baseline="central">DRAW</text>');
+  $('wheel').innerHTML = svg.join('');
+})();
+
+async function load() {
+  try { st = await (await fetch('/me', {cache: 'no-store'})).json(); } catch { return; }
+  $('title').textContent = st.title; document.title = st.title + ' – Lucky Draw';
+  $('count').textContent = st.count;
+  $('regCard').hidden = !!st.me || !st.open;
+  $('closedCard').hidden = !!st.me || st.open;
+  $('meCard').hidden = !st.me;
+  if (st.me) { $('meName').textContent = st.me.name; $('meId').textContent = st.me.id; }
+  $('next').textContent = st.next ? st.next.name + (st.next.value ? ' – ' + st.next.value : '') : 'All prizes drawn 🎉';
+  $('last').textContent = st.last ? `Latest winner: ${st.last.name} (${st.last.prize})` : '';
+  const won = st.me && st.last && st.last.id === st.me.id;
+  $('winCard').hidden = !won;
+  if (won) $('winText').textContent = `You won ${st.last.prize}!`;
+  $('spinBtn').hidden = !st.canSpin;
+  $('spinInfo').textContent = won && st.pending ? 'The wheel is spinning on the big screen…' : '';
+  tick();
+}
+
+function tick() {
+  const left = st && st.open && st.closeAt ? st.closeAt - st.now : 0;
+  $('timer').hidden = left <= 0;
+  if (left > 0) $('timer').textContent = `⏱ Closes in ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  $('closeInfo').textContent = left > 0 ? `Closes in ${Math.ceil(left / 60)} min` : '';
+}
+setInterval(() => { if (st && st.closeAt) { st.now++; tick(); } }, 1000);
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('submit').disabled = true; $('err').textContent = '';
+  try {
+    const r = await (await fetch('/submit', {method: 'POST', body: new URLSearchParams(new FormData(e.target))})).json();
+    if (!r.ok) $('err').textContent = r.msg;
+  } catch { $('err').textContent = 'Connection problem. Please check the Wi-Fi and try again.'; }
+  $('submit').disabled = false; load();
+};
+
+$('spinBtn').onclick = async () => {
+  $('spinBtn').disabled = true;
+  await fetch('/phone-spin', {method: 'POST'});
+  $('spinBtn').disabled = false; load();
+};
+
+load(); setInterval(load, 2000);
+</script>
+</body>
+</html>

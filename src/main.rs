@@ -12,7 +12,9 @@ const PORT: u16 = 8090;
 const PEOPLE: &str = "asw-event-data.txt"; // time, staff id, name
 const PRIZES: &str = "asw-event-prizes.txt"; // prize, quantity, value, spins (in draw order)
 const WINNERS: &str = "asw-event-winners.txt"; // time, prize, staff id
-const SETTINGS: &str = "asw-event-title.txt"; // event title shown on the admin page
+const SETTINGS: &str = "asw-event-settings.txt"; // key, value
+const OLD_TITLE: &str = "asw-event-title.txt"; // title file from earlier versions
+const TOKENS: &str = "asw-event-devices.txt"; // cookie token, staff id (phone that registered)
 const BG: &str = "asw-event-background.img"; // custom admin background image
 const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped winners)
 
@@ -61,6 +63,66 @@ fn append(file: &str, fields: &[&str]) -> std::io::Result<()> {
         .append(true)
         .open(path(file))?;
     writeln!(f, "{}", fields.join("\t"))
+}
+
+fn setting(key: &str) -> String {
+    read(SETTINGS, 2)
+        .into_iter()
+        .find(|r| r[0] == key)
+        .map(|r| r[1].clone())
+        .unwrap_or_default()
+}
+
+fn set(pairs: &[(&str, &str)]) -> std::io::Result<()> {
+    let mut rows = read(SETTINGS, 2);
+    for (k, v) in pairs {
+        rows.retain(|r| r[0] != *k);
+        rows.push(vec![k.to_string(), clean(v)]);
+    }
+    write_all(SETTINGS, &rows)
+}
+
+fn epoch() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Open unless closed by hand or the countdown has run out.
+fn reg_open() -> bool {
+    let close_at = setting("close_at").parse::<u64>().unwrap_or(0);
+    setting("closed") != "1" && (close_at == 0 || epoch() < close_at)
+}
+
+/// Staff ID of the phone that registered, from its cookie.
+fn device(req: &Request) -> Option<String> {
+    let cookie = req
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("Cookie"))?
+        .value
+        .as_str()
+        .to_string();
+    let token = cookie
+        .split(';')
+        .find_map(|c| c.trim().strip_prefix("asw="))?
+        .to_string();
+    read(TOKENS, 2)
+        .into_iter()
+        .find(|r| r[0] == token)
+        .map(|r| r[1].clone())
+}
+
+/// The latest winner may start the next draw from their phone, once, when the organiser allows it.
+fn can_spin(id: &str) -> bool {
+    setting("winner_spin") == "on"
+        && setting("remote").is_empty()
+        && read(WINNERS, 3).last().is_some_and(|w| w[2] == id)
+        && next_prize(&prizes(), &read(WINNERS, 3)).is_some()
+}
+
+fn json(s: String) -> Response<std::io::Cursor<Vec<u8>>> {
+    Response::from_string(s).with_header(hdr("Content-Type", "application/json; charset=utf-8"))
 }
 
 fn now() -> String {
@@ -112,41 +174,74 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         req.as_reader().take(4096).read_to_string(&mut body)?;
     }
     let f = |k| field(&body, k).map(|v| clean(&v)).unwrap_or_default();
+    let me = device(&req);
     match (req.method(), url.as_str()) {
-        (Method::Get, "/") => req.respond(html(&FORM.replace("{CSS}", CSS))),
+        (Method::Get, "/") => req.respond(html(PHONE)),
+        (Method::Get, "/me") => req.respond(json(phone_json(me.as_deref()))),
         (Method::Post, "/submit") => {
             let (id, name) = (staff_id(&f("id")).unwrap_or_default(), f("name"));
+            let fail = |m: &str| json(format!("{{\"ok\":false,\"msg\":{}}}", js(m)));
+            if !reg_open() {
+                return req.respond(fail("Registration is closed."));
+            }
             if id.is_empty() || name.is_empty() {
-                return req.respond(html(&page(
-                    "Missing information",
+                return req.respond(fail(
                     "Please enter your full name and Staff ID number (at least 3 digits, e.g. 083).",
-                    true,
-                )));
+                ));
             }
             if people().iter().any(|r| r[1] == id) {
-                return req.respond(html(&page(
-                    "Already registered",
-                    &format!(
-                        "Staff ID {} is already registered. No need to submit again.",
-                        esc(&id)
-                    ),
-                    false,
+                return req.respond(fail(&format!(
+                    "Staff ID {id} is already registered. No need to submit again."
                 )));
             }
             append(PEOPLE, &[&now(), &id, &name])?;
-            req.respond(html(&page(
-                "Registered",
-                &format!("Thank you, {}! ({})", esc(&name), esc(&id)),
-                false,
+            let token = format!("{:016x}{:016x}", random(), random().rotate_left(17));
+            append(TOKENS, &[&token, &id])?;
+            req.respond(json("{\"ok\":true}".into()).with_header(hdr(
+                "Set-Cookie",
+                &format!("asw={token}; Max-Age=172800; Path=/; SameSite=Lax"),
             )))
         }
+        (Method::Post, "/phone-spin") => match me {
+            Some(id) if can_spin(&id) => {
+                set(&[("remote", &id)])?;
+                req.respond(json("{\"ok\":true}".into()))
+            }
+            _ => req.respond(Response::from_string("Not allowed").with_status_code(403)),
+        },
+        (Method::Post, "/registration") if local => {
+            let minutes = f("minutes").parse::<u64>().unwrap_or(0).min(24 * 60);
+            let close_at = (epoch() + minutes * 60).to_string();
+            match f("action").as_str() {
+                "close" => set(&[("closed", "1"), ("close_at", "")])?,
+                "timer" if minutes > 0 => set(&[("closed", "0"), ("close_at", &close_at)])?,
+                _ => set(&[("closed", "0"), ("close_at", "")])?,
+            }
+            req.respond(Response::empty(204))
+        }
+        (Method::Get, "/wifi.svg") if local => {
+            let svg = qrcode::QrCode::new(wifi_qr(&setting("ssid"), &setting("pass")))
+                .map(|c| {
+                    c.render::<qrcode::render::svg::Color>()
+                        .min_dimensions(200, 200)
+                        .build()
+                })
+                .unwrap_or_default();
+            req.respond(
+                Response::from_string(svg)
+                    .with_header(hdr("Content-Type", "image/svg+xml"))
+                    .with_header(hdr("Cache-Control", "no-cache")),
+            )
+        }
         (Method::Get, "/admin") if local => req.respond(html(&admin_page())),
-        (Method::Get, "/state") if local => req.respond(
-            Response::from_string(state_json())
-                .with_header(hdr("Content-Type", "application/json; charset=utf-8")),
-        ),
+        (Method::Get, "/state") if local => req.respond(json(state_json())),
         (Method::Post, "/settings") if local => {
-            fs::write(path(SETTINGS), f("title"))?;
+            set(&[
+                ("title", &f("title")),
+                ("ssid", &f("ssid")),
+                ("pass", &f("pass")),
+                ("winner_spin", &f("winner_spin")),
+            ])?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/reset") if local => {
@@ -194,6 +289,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             req.respond(Response::empty(204))
         }
         (Method::Post, "/draw") if local => {
+            set(&[("remote", "")])?; // a phone's spin request is used up by this draw
             let winners = read(WINNERS, 3);
             let prizes = prizes();
             // Empty prize = the next one in the organiser's order.
@@ -206,14 +302,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 .into_iter()
                 .filter(|r| !absent.iter().any(|a| a[2] == r[1]))
                 .collect();
-            match pick(
-                &present,
-                &prizes,
-                &winners,
-                &prize,
-                f("repeat") == "on",
-                random(),
-            ) {
+            match pick(&present, &prizes, &winners, &prize, random()) {
                 Ok(p) => {
                     append(WINNERS, &[&now(), &prize, &p[1]])?;
                     req.respond(Response::from_string(format!(
@@ -224,14 +313,17 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 Err(e) => req.respond(Response::from_string(e).with_status_code(400)),
             }
         }
-        (Method::Post, "/skip") if local => {
-            // Winner not present: undo the win and keep them out of later draws.
+        (Method::Post, "/skip" | "/undo") if local => {
+            // Undo the win. /skip: winner not present, keep them out of later draws.
+            // /undo: it was only a test spin, nothing is recorded.
             let (prize, id) = (f("prize"), f("id"));
             let mut winners = read(WINNERS, 3);
             if let Some(i) = winners.iter().position(|w| w[1] == prize && w[2] == id) {
                 winners.remove(i);
                 write_all(WINNERS, &winners)?;
-                append(ABSENT, &[&now(), &prize, &id])?;
+                if url == "/skip" {
+                    append(ABSENT, &[&now(), &prize, &id])?;
+                }
             }
             req.respond(Response::empty(204))
         }
@@ -284,14 +376,12 @@ fn random() -> u64 {
     h.finish()
 }
 
-/// Picks a random participant for `prize`. Nobody wins the same prize twice;
-/// with `repeat` off, anyone who already won any prize is left out.
+/// Picks a random participant for `prize`. Anyone who already won a prize is left out.
 fn pick<'a>(
     people: &'a [Row],
     prizes: &[Row],
     winners: &[Row],
     prize: &str,
-    repeat: bool,
     rnd: u64,
 ) -> Result<&'a Row, &'static str> {
     let p = prizes
@@ -304,11 +394,7 @@ fn pick<'a>(
     }
     let pool: Vec<&Row> = people
         .iter()
-        .filter(|r| {
-            !winners
-                .iter()
-                .any(|w| w[2] == r[1] && (!repeat || w[1] == prize))
-        })
+        .filter(|r| !winners.iter().any(|w| w[2] == r[1]))
         .collect();
     if pool.is_empty() {
         return Err("No one left to draw.");
@@ -417,11 +503,61 @@ fn admin_page() -> String {
 }
 
 fn title() -> String {
-    fs::read_to_string(path(SETTINGS))
-        .ok()
-        .map(|t| clean(&t))
-        .filter(|t| !t.is_empty())
-        .unwrap_or_else(|| "ASW Event".into())
+    [
+        setting("title"),
+        clean(&fs::read_to_string(path(OLD_TITLE)).unwrap_or_default()),
+    ]
+    .into_iter()
+    .find(|t| !t.is_empty())
+    .unwrap_or_else(|| "ASW Event".into())
+}
+
+/// Wi-Fi join QR payload (the format phone cameras understand).
+fn wifi_qr(ssid: &str, pass: &str) -> String {
+    let e = |s: &str| {
+        s.chars()
+            .flat_map(|c| {
+                let esc = matches!(c, '\\' | ';' | ',' | ':' | '"');
+                esc.then_some('\\').into_iter().chain([c])
+            })
+            .collect::<String>()
+    };
+    if pass.is_empty() {
+        format!("WIFI:T:nopass;S:{};;", e(ssid))
+    } else {
+        format!("WIFI:T:WPA;S:{};P:{};;", e(ssid), e(pass))
+    }
+}
+
+/// What a phone sees: registration state, its own registration, the draw in progress.
+fn phone_json(me: Option<&str>) -> String {
+    let (people, winners, prizes) = (people(), read(WINNERS, 3), prizes());
+    let mine = me.and_then(|id| people.iter().find(|r| r[1] == id));
+    let next = next_prize(&prizes, &winners)
+        .and_then(|n| prizes.iter().find(|p| p[0] == n))
+        .map_or("null".into(), |p| {
+            format!("{{\"name\":{},\"value\":{}}}", js(&p[0]), js(&p[2]))
+        });
+    let last = winners.last().map_or("null".into(), |w| {
+        let name = people.iter().find(|r| r[1] == w[2]).map_or("", |r| &r[2]);
+        format!(
+            "{{\"prize\":{},\"id\":{},\"name\":{}}}",
+            js(&w[1]),
+            js(&w[2]),
+            js(name)
+        )
+    });
+    format!(
+        "{{\"title\":{},\"open\":{},\"closeAt\":{},\"now\":{},\"count\":{},\"me\":{},\"next\":{next},\"last\":{last},\"canSpin\":{},\"pending\":{}}}",
+        js(&title()),
+        reg_open(),
+        setting("close_at").parse::<u64>().unwrap_or(0),
+        epoch(),
+        people.len(),
+        mine.map_or("null".into(), |r| format!("{{\"id\":{},\"name\":{}}}", js(&r[1]), js(&r[2]))),
+        me.is_some_and(can_spin),
+        !setting("remote").is_empty()
+    )
 }
 
 /// Everything the admin page shows, polled every few seconds.
@@ -467,8 +603,15 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"title\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
         js(&title()),
+        js(&setting("ssid")),
+        js(&setting("pass")),
+        setting("winner_spin") == "on",
+        reg_open(),
+        setting("close_at").parse::<u64>().unwrap_or(0),
+        epoch(),
+        js(&setting("remote")),
         // Modified time doubles as a cache-buster for /bg; 0 = default background.
         fs::metadata(path(BG))
             .and_then(|m| m.modified())
@@ -494,15 +637,6 @@ fn js(s: &str) -> String {
     }
     o.push('"');
     o
-}
-
-fn page(title: &str, msg: &str, back: bool) -> String {
-    let link = if back {
-        "<p><a href=\"/\">Back</a></p>"
-    } else {
-        ""
-    };
-    format!("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>{title}</title><style>{CSS}</style><main><h1>{title}</h1><p>{msg}</p>{link}</main>")
 }
 
 fn html(s: &str) -> Response<std::io::Cursor<Vec<u8>>> {
@@ -554,25 +688,8 @@ fn clean(s: &str) -> String {
         .collect()
 }
 
-fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-const CSS: &str = "[hidden]{display:none!important}body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1b1f24}main{max-width:560px;margin:0 auto;padding:24px 16px}main.wide{max-width:1200px;padding-top:12px}h1{font-size:1.4rem}h2{font-size:1.15rem;margin:0 0 8px}label{display:block;margin:16px 0 6px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:12px;font-size:1rem;border:1px solid #c5cad3;border-radius:8px;background:#fff}.sid{display:flex;align-items:center;border:1px solid #c5cad3;border-radius:8px;background:#fff}.sid span{padding:0 4px 0 12px;font-weight:700;font-size:1rem}.sid input{border:0;padding-left:0;outline:none;background:transparent}.sid:focus-within{outline:2px solid #1f6feb}button,.btn{display:inline-block;margin:16px 8px 0 0;padding:12px 20px;font-size:1rem;border:0;border-radius:8px;background:#1f6feb;color:#fff;text-decoration:none;cursor:pointer}.btn.alt{background:#57606a}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid #e3e6ea;text-align:left;vertical-align:top}.note{background:#fff7d6;border:1px solid #e9d27a;padding:12px;border-radius:8px}.card{background:#fff;border-radius:12px;padding:16px}.qr{text-align:center}.qr svg{width:80%;height:auto}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;margin-top:16px}.scroll{max-height:520px;overflow:auto}tr.win td{background:#fff1c2}tr.away td{color:#8c959f;text-decoration:line-through}tr.away .badge{text-decoration:none}.badge.away{background:#8c959f}.badge{display:inline-block;background:#d4a106;color:#fff;border-radius:999px;padding:2px 8px;margin:2px;font-size:.8rem}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:120px}.check{display:flex;gap:8px;align-items:center;font-weight:400}.check input{width:auto}#show{font-size:2.2rem;font-weight:800;text-align:center;padding:28px 8px;margin-top:16px;border-radius:12px;background:#1b1f24;color:#fff;min-height:1.2em}#show.done{background:#d4a106}#spin{font-size:1.3rem;padding:16px 40px}@media(max-width:800px){.grid{grid-template-columns:1fr}}";
-
-const FORM: &str = concat!(
-    "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>ASW Event</title><style>",
-    "{CSS}",
-    "</style><main><h1>ASW Event</h1><p>Please enter your information</p><form method=post action=/submit>",
-    "<label for=id>Staff ID</label><div class=sid><span>ASWVN</span><input id=id name=id required minlength=3 maxlength=10 pattern=\"[0-9]{3,10}\" inputmode=numeric placeholder=\"083\" autocomplete=off title=\"Numbers only, at least 3 digits\"></div>",
-    "<label for=name>Full Name</label><input id=name name=name required maxlength=80 autocomplete=name>",
-    "<button>Submit</button></form></main>"
-);
-
 const ADMIN: &str = include_str!("admin.html");
+const PHONE: &str = include_str!("phone.html");
 
 #[cfg(test)]
 mod tests {
@@ -604,26 +721,16 @@ mod tests {
         let people = vec![row("t", "A1", "Ann"), row("t", "B2", "Bob")];
         let prizes = vec![row("First", "1", "TV"), row("Second", "2", "Bag")];
         let won_a = vec![row("t", "Second", "A1")];
-        // Without repeat, A1 (already a winner) is never picked.
+        // A1 already won, so is never picked again.
         for r in 0..4 {
-            assert_eq!(
-                pick(&people, &prizes, &won_a, "First", false, r).unwrap()[1],
-                "B2"
-            );
+            assert_eq!(pick(&people, &prizes, &won_a, "First", r).unwrap()[1], "B2");
         }
-        // With repeat, A1 can win another prize, but not the same one again.
-        assert_eq!(
-            pick(&people, &prizes, &won_a, "First", true, 0).unwrap()[1],
-            "A1"
-        );
-        assert_eq!(
-            pick(&people, &prizes, &won_a, "Second", true, 0).unwrap()[1],
-            "B2"
-        );
-        // Quantity used up, unknown prize.
+        // Quantity used up, unknown prize, nobody left.
         let full = vec![row("t", "First", "A1")];
-        assert!(pick(&people, &prizes, &full, "First", true, 0).is_err());
-        assert!(pick(&people, &prizes, &[], "Nope", true, 0).is_err());
+        assert!(pick(&people, &prizes, &full, "First", 0).is_err());
+        assert!(pick(&people, &prizes, &[], "Nope", 0).is_err());
+        let both = vec![row("t", "Second", "A1"), row("t", "Second", "B2")];
+        assert!(pick(&people, &prizes, &both, "First", 0).is_err());
     }
 
     #[test]
@@ -643,6 +750,15 @@ mod tests {
             row("t", "First", "C"),
         ];
         assert!(next_prize(&prizes, &all).is_none());
+    }
+
+    #[test]
+    fn wifi_payload() {
+        assert_eq!(
+            wifi_qr("Event;1", "p:w"),
+            "WIFI:T:WPA;S:Event\\;1;P:p\\:w;;"
+        );
+        assert_eq!(wifi_qr("Open", ""), "WIFI:T:nopass;S:Open;;");
     }
 
     #[test]

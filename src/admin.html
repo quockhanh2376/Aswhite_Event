@@ -82,13 +82,37 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .modal input{font-size:1.2em}
 [hidden]{display:none!important}
+.rule{color:var(--muted);margin:.6em 0;font-size:.9em}
+.trophy{font-size:2.4em;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
+.brand{display:flex;flex-direction:column;line-height:1}
+.brand h1{font-size:1.5em!important}
+.ribbon{font-size:2.3em;font-weight:900;font-style:italic;color:#ffd24a;text-shadow:0 3px 0 #b45309,0 6px 14px rgba(0,0,0,.45);background:linear-gradient(90deg,transparent,#e11d74 15%,#e11d74 85%,transparent);padding:0 .6em;transform:skew(-6deg)}
+.wifi{background:#fff4d6;border-radius:.7em;padding:.5em .8em;margin-bottom:.5em;font-size:1.1em;line-height:1.6}
+.wifi span{display:inline-block;min-width:6.5em;font-weight:700}
+.wifi b{color:#4338ca}
+.qrrow{flex:1;display:flex;gap:.8em;min-height:0;margin:.5em 0}
+.qrcol{flex:1.3;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:.3em}
+.tabs button{flex:1;justify-content:center;background:#e9e7f7;color:#333;padding:.35em;font-size:.85em}
+.tabs button.on{background:#4f46e5;color:#fff}
+.qr img{height:100%;max-height:30vh;background:#fff;border-radius:.6em;padding:.4em}
+.qr svg{max-height:30vh!important}
+.regside{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.5em;text-align:center}
+.regpill{background:linear-gradient(#22c55e,#15803d);color:#fff;border-radius:.8em;padding:.5em;font-weight:600;line-height:1.2}
+.regpill b{font-size:1.4em}
+.regpill.closed{background:linear-gradient(#9ca3af,#4b5563)}
+.cd-label{font-weight:700}
+.cd{justify-content:center;font-size:2em;font-weight:900;font-variant-numeric:tabular-nums;background:#1e1b4b;border-radius:.4em;padding:.15em}
+.regbtn{justify-content:center;background:linear-gradient(#ef4444,#b91c1c);font-weight:700}
+.regbtn.open{background:linear-gradient(#22c55e,#15803d)}
+.test{background:#d97706}
 @media (max-width:1000px){body{overflow:auto}.app{height:auto}.main,.bottom{grid-template-columns:1fr}.wheelwrap{max-height:50vh}}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1 id="title">ASW Event</h1><span class="pill">Lucky Draw 🎁</span>
+    <span class="trophy">🏆</span><div class="brand"><h1 id="title">ASW Event</h1><span class="ribbon">Lucky Draw</span></div><span class="trophy">🎁</span>
     <div class="tools">
       <button onclick="location.href='/export'">⬇ Export Excel</button>
       <button onclick="load(true)">⟳ Refresh</button>
@@ -101,8 +125,24 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
   <div class="main">
     <section class="card">
       <h2>📱 Scan to Register</h2>
-      <div class="note">Connect your phone to the <b>same Wi-Fi</b> as this computer, then open the camera and scan the QR code to register.</div>
-      <div class="qr">{QR}</div>
+      <div class="wifi" id="wifiBox">
+        <div>📶 <span>Wi-Fi SSID:</span> <b id="ssid"></b></div>
+        <div>🔒 <span>Password:</span> <b id="pass"></b></div>
+      </div>
+      <div class="note" id="howto">Connect your phone to the <b>same Wi-Fi</b> as this computer, then open the camera and scan the QR code to register.</div>
+      <div class="qrrow">
+        <div class="qrcol">
+          <div class="tabs" id="qrTabs"><button class="on" onclick="qrTab(0)">① Join Wi-Fi</button><button onclick="qrTab(1)">② Register</button></div>
+          <div class="qr" id="qrReg">{QR}</div>
+          <div class="qr" id="qrWifi" hidden><img id="wifiImg" alt="Wi-Fi QR code"></div>
+        </div>
+        <div class="regside">
+          <div class="regpill" id="regPill">✔ Registration<br><b>OPEN</b></div>
+          <div class="cd-label">⏱ Auto Close In</div>
+          <button class="cd" id="countdown" onclick="setTimer()" title="Set the auto-close timer">--:--</button>
+          <button class="regbtn" id="regBtn" onclick="toggleReg()">■ Close Registration</button>
+        </div>
+      </div>
       <div class="url">{URL}</div>
     </section>
 
@@ -148,7 +188,7 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
     <section class="card">
       <h2>🎯 Lucky Draw Settings</h2>
       <label style="font-weight:600">Select Prize<select id="prize" onchange="showNow()"></select></label>
-      <label class="check"><input type="checkbox" id="repeat"> Previous winners can win again</label>
+      <p class="rule">Each person can win only once. Use <b>Skip (test)</b> after a practice spin: nothing is recorded.</p>
       <button id="status" disabled>✔ Ready</button>
     </section>
   </div>
@@ -160,7 +200,7 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
     <div class="prize" id="rPrize"></div>
     <div class="who" id="rName"></div>
     <div class="id" id="rId"></div>
-    <div class="btns"><button class="next" onclick="closeResult()">Next ▶</button><button class="skip" id="skipBtn">Skip (absent)</button></div>
+    <div class="btns"><button class="next" onclick="closeResult()">Next ▶</button><button class="skip" id="skipBtn">Skip (absent)</button><button class="skip test" id="testBtn" title="Test spin only: nothing is recorded">Skip (test)</button></div>
   </div>
 </div>
 
@@ -168,6 +208,8 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
   <form class="pop" id="settingsForm" style="text-align:left">
     <h2 style="margin-top:0">⚙ Settings</h2>
     <label style="font-weight:600">Event title<input id="titleInput" maxlength="80"></label>
+    <div class="row" style="margin-top:.8em"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
+    <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
     <label style="font-weight:600;display:block;margin-top:1em">Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
     <button type="button" class="skip" style="margin-top:.6em" onclick="setBg(null)">Use default background</button>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
@@ -227,6 +269,9 @@ async function load(force) {
   renderPrizes();
   if (!spinning && !slices.length && state.people.length) drawWheel(sample(12));
   fresh.forEach(welcome);
+  renderReg();
+  // A winner pressed Spin on their phone.
+  if (state.remote && !spinning && !$('result').classList.contains('show')) spin();
 }
 
 function renderList(fresh) {
@@ -318,7 +363,7 @@ async function spin() {
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
   spinning = true; $('spin').disabled = true; status('Spinning…');
-  const body = new URLSearchParams({prize: p.name, repeat: $('repeat').checked ? 'on' : ''});
+  const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { spinning = false; $('spin').disabled = false; return status(text); }
   const [prize, id, name] = text.split('\t');
@@ -333,7 +378,12 @@ async function spin() {
   await wait(5700);
   spinning = false; $('spin').disabled = false; showNow();
   $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
-  $('skipBtn').disabled = false;
+  $('skipBtn').disabled = false; $('testBtn').disabled = false;
+  $('testBtn').onclick = async () => {
+    $('testBtn').disabled = true;
+    await fetch('/undo', {method: 'POST', body: new URLSearchParams({prize, id})});
+    closeResult(); status('Test spin – not recorded');
+  };
   $('skipBtn').onclick = async () => {
     $('skipBtn').disabled = true;
     await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})});
@@ -365,10 +415,14 @@ function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
 }
 
-function openSettings() { $('titleInput').value = state.title; $('settings').classList.add('show'); $('titleInput').focus(); }
+function openSettings() {
+  $('titleInput').value = state.title; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
+  $('winnerSpinInput').checked = state.winnerSpin;
+  $('settings').classList.add('show'); $('titleInput').focus();
+}
 $('settingsForm').onsubmit = async e => {
   e.preventDefault();
-  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value})});
+  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : ''})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   hide('settings'); load(true);
@@ -378,6 +432,39 @@ async function setBg(file) {
   if (file && file.size > 15 * 1024 * 1024) return alert('Image is larger than 15 MB.');
   await fetch('/background', {method: 'POST', body: file || ''});
   $('bgInput').value = ''; hide('settings'); load(true);
+}
+
+let wifiKey = '';
+function renderReg() {
+  $('ssid').textContent = state.ssid || '(set in Settings)'; $('pass').textContent = state.pass || '–';
+  $('qrTabs').hidden = !state.ssid;
+  if (!state.ssid) qrTab(1); else if (!wifiKey) qrTab(0);
+  const key = state.ssid + '\u0001' + state.pass;
+  if (key !== wifiKey) { wifiKey = key; $('wifiImg').src = '/wifi.svg?' + encodeURIComponent(key); }
+  $('regPill').innerHTML = state.regOpen ? '✔ Registration<br><b>OPEN</b>' : '✖ Registration<br><b>CLOSED</b>';
+  $('regPill').classList.toggle('closed', !state.regOpen);
+  $('regBtn').textContent = state.regOpen ? '■ Close Registration' : '▶ Open Registration';
+  $('regBtn').classList.toggle('open', !state.regOpen);
+  clock = state.closeAt ? state.closeAt - state.now : 0;
+  tickClock();
+}
+let clock = 0;
+function tickClock() {
+  $('countdown').textContent = state.regOpen && clock > 0 ? `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}` : '--:--';
+}
+setInterval(() => { if (clock > 0) { clock--; tickClock(); if (!clock) load(true); } }, 1000);
+function qrTab(i) {
+  $('qrWifi').hidden = i !== 0; $('qrReg').hidden = i !== 1;
+  [...$('qrTabs').children].forEach((b, j) => b.classList.toggle('on', i === j));
+}
+async function setTimer() {
+  const m = prompt('Close registration automatically after how many minutes?', '30');
+  if (!m || !(+m > 0)) return;
+  await fetch('/registration', {method: 'POST', body: new URLSearchParams({action: 'timer', minutes: Math.round(+m)})}); load(true);
+}
+async function toggleReg() {
+  if (state.regOpen && !confirm('Close registration now?')) return;
+  await fetch('/registration', {method: 'POST', body: new URLSearchParams({action: state.regOpen ? 'close' : 'open'})}); load(true);
 }
 
 $('prizeForm').onsubmit = async e => {
