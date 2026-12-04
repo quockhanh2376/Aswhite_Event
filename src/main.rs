@@ -48,7 +48,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             let mut body = String::new();
             req.as_reader().take(4096).read_to_string(&mut body)?;
             let f = |k| field(&body, k).map(|v| clean(&v)).unwrap_or_default();
-            let (id, name) = (f("id").to_uppercase(), f("name"));
+            let (id, name) = (staff_id(&f("id")).unwrap_or_default(), f("name"));
             if is_duplicate(&rows(), &id) {
                 return req.respond(html(&page(
                     "Đã có thông tin",
@@ -62,7 +62,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             if id.is_empty() || name.is_empty() {
                 return req.respond(html(&page(
                     "Thiếu thông tin",
-                    "Vui lòng nhập đủ Staff ID và Họ và tên.",
+                    "Vui lòng nhập đủ Họ và tên và số Staff ID (ít nhất 3 chữ số, VD: 083).",
                     true,
                 )));
             }
@@ -96,6 +96,17 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         }
         _ => req.respond(Response::from_string("Not found").with_status_code(404)),
     }
+}
+
+/// Form sends only the digits; the "ASWVN" prefix is fixed. Accepts a pasted full ID too.
+fn staff_id(input: &str) -> Option<String> {
+    let up = input.trim().to_uppercase();
+    let digits = up.strip_prefix("ASWVN").unwrap_or(&up);
+    (3..=10)
+        .contains(&digits.len())
+        .then_some(())
+        .filter(|_| digits.bytes().all(|b| b.is_ascii_digit()))
+        .map(|_| format!("ASWVN{digits}"))
 }
 
 /// Staff ID is unique: the first entry wins, later ones are dropped.
@@ -239,13 +250,13 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-const CSS: &str = "body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1b1f24}main{max-width:560px;margin:0 auto;padding:24px 16px}h1{font-size:1.4rem}label{display:block;margin:16px 0 6px;font-weight:600}input{width:100%;box-sizing:border-box;padding:12px;font-size:1rem;border:1px solid #c5cad3;border-radius:8px}button,.btn{display:inline-block;margin:16px 8px 0 0;padding:12px 20px;font-size:1rem;border:0;border-radius:8px;background:#1f6feb;color:#fff;text-decoration:none;cursor:pointer}table{width:100%;border-collapse:collapse;margin-top:12px;background:#fff}td,th{padding:8px;border-bottom:1px solid #e3e6ea;text-align:left}.note{background:#fff7d6;border:1px solid #e9d27a;padding:12px;border-radius:8px}.btn.alt{background:#57606a}.qr{background:#fff;padding:16px;border-radius:12px;text-align:center;margin-top:12px}.qr svg{max-width:100%;height:auto}";
+const CSS: &str = ".sid{display:flex;align-items:center;border:1px solid #c5cad3;border-radius:8px;background:#fff}.sid span{padding:0 4px 0 12px;font-weight:700;font-size:1rem}.sid input{border:0;padding-left:0;outline:none;background:transparent}.sid:focus-within{outline:2px solid #1f6feb}body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1b1f24}main{max-width:560px;margin:0 auto;padding:24px 16px}h1{font-size:1.4rem}label{display:block;margin:16px 0 6px;font-weight:600}input{width:100%;box-sizing:border-box;padding:12px;font-size:1rem;border:1px solid #c5cad3;border-radius:8px}button,.btn{display:inline-block;margin:16px 8px 0 0;padding:12px 20px;font-size:1rem;border:0;border-radius:8px;background:#1f6feb;color:#fff;text-decoration:none;cursor:pointer}table{width:100%;border-collapse:collapse;margin-top:12px;background:#fff}td,th{padding:8px;border-bottom:1px solid #e3e6ea;text-align:left}.note{background:#fff7d6;border:1px solid #e9d27a;padding:12px;border-radius:8px}.btn.alt{background:#57606a}.qr{background:#fff;padding:16px;border-radius:12px;text-align:center;margin-top:12px}.qr svg{max-width:100%;height:auto}";
 
 const FORM: &str = concat!(
     "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>ASW Event</title><style>",
     "{CSS}",
     "</style><main><h1>ASW Event</h1><p>Nhập thông tin</p><form method=post action=/submit>",
-    "<label for=id>Staff ID</label><input id=id name=id required maxlength=40 placeholder=\"VD: ASWVN083\" autocapitalize=characters autocomplete=off>",
+    "<label for=id>Staff ID</label><div class=sid><span>ASWVN</span><input id=id name=id required minlength=3 maxlength=10 pattern=\"[0-9]{3,10}\" inputmode=numeric placeholder=\"083\" autocomplete=off title=\"Chỉ nhập số, ít nhất 3 chữ số\"></div>",
     "<label for=name>Họ và tên</label><input id=name name=name required maxlength=80 autocomplete=name>",
     "<button>Gửi</button></form></main>"
 );
@@ -271,6 +282,14 @@ mod tests {
         assert_eq!(field(body, "name").unwrap(), "Nguyễn Văn A");
         assert_eq!(url_decode("50%"), "50%");
         assert_eq!(clean(" a\tb \n c "), "a b c");
+    }
+
+    #[test]
+    fn staff_id_prefix() {
+        assert_eq!(staff_id("083").unwrap(), "ASWVN083");
+        assert_eq!(staff_id("aswvn083").unwrap(), "ASWVN083");
+        assert_eq!(staff_id("83"), None);
+        assert_eq!(staff_id("08a3"), None);
     }
 
     #[test]
