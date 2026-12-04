@@ -549,7 +549,10 @@ fn admin_page() -> String {
                 .build()
         })
         .unwrap_or_default();
-    ADMIN.replace("{QR}", &qr).replace("{URL}", &url)
+    ADMIN
+        .replace("{QR}", &qr)
+        .replace("{URL}", &url)
+        .replace("{VER}", env!("CARGO_PKG_VERSION"))
 }
 
 fn title() -> String {
