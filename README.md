@@ -7,11 +7,13 @@ QR check-in for events: Staff ID (ASWVN + digits) and full name, prizes, lucky d
 2. Participants connect their phone to the **same Wi-Fi** as the laptop, scan the QR code and enter their Staff ID number and full name.
    Each Staff ID can register only once.
 3. **Prizes**: add each prize with its value and quantity.
-4. **Lucky Draw**: pick a prize and click **Spin**. Nobody wins the same prize twice; tick
-   "Previous winners can win again" to let earlier winners into the draw.
-   If the winner is not present, click **Skip (absent)**: the win is undone, the person is marked Absent
-   and left out of later draws, then spin again.
+4. **Lucky Draw**: the wheel's slices are the prizes still left. Click **Spin**: it lands on a random prize
+   (or the one chosen in *Select Prize*) and gives it to a random registered staff member.
+   Nobody wins the same prize twice; tick "Previous winners can win again" to let earlier winners in.
+   If the winner is not present, click **Skip (absent)**: the win is undone and the person is left out of later draws.
+   **Reset** clears all draw results (a dated `.bak` copy is kept). **Settings** sets the event title.
+   **Fullscreen** for the TV. The staff list scrolls by itself and greets each new registration.
 5. **Export Excel**: sheet *Participants* (with a Note column showing prizes won) and sheet *Winners*.
 
-Data is kept as text files next to the exe: `asw-event-data.txt`, `asw-event-prizes.txt`, `asw-event-winners.txt`.
+Data is kept as text files next to the exe: `asw-event-data.txt`, `asw-event-prizes.txt`, `asw-event-winners.txt`, `asw-event-absent.txt`, `asw-event-title.txt`.
 The admin page only opens on the laptop itself.

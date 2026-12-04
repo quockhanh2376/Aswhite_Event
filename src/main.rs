@@ -12,6 +12,7 @@ const PORT: u16 = 8090;
 const PEOPLE: &str = "asw-event-data.txt"; // time, staff id, name
 const PRIZES: &str = "asw-event-prizes.txt"; // prize, quantity, value
 const WINNERS: &str = "asw-event-winners.txt"; // time, prize, staff id
+const SETTINGS: &str = "asw-event-title.txt"; // event title shown on the admin page
 const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped winners)
 
 type Row = Vec<String>;
@@ -105,17 +106,38 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             )))
         }
         (Method::Get, "/admin") if local => req.respond(html(&admin_page())),
+        (Method::Get, "/state") if local => req.respond(
+            Response::from_string(state_json())
+                .with_header(hdr("Content-Type", "application/json; charset=utf-8")),
+        ),
+        (Method::Post, "/settings") if local => {
+            fs::write(path(SETTINGS), f("title"))?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/reset") if local => {
+            // Keep a dated copy of the draw results instead of deleting them.
+            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            for file in [WINNERS, ABSENT] {
+                let _ = fs::rename(path(file), path(&format!("{file}.{stamp}.bak")));
+            }
+            req.respond(Response::empty(204))
+        }
         (Method::Post, "/prize") if local => {
             let (name, value) = (f("name"), f("value"));
             let qty = f("qty").parse::<u32>().unwrap_or(0);
             if !name.is_empty() && qty > 0 && !read(PRIZES, 3).iter().any(|p| p[0] == name) {
                 append(PRIZES, &[&name, &qty.to_string(), &value])?;
             }
-            req.respond(Response::empty(303).with_header(hdr("Location", "/admin#draw")))
+            req.respond(Response::empty(204))
         }
         (Method::Post, "/draw") if local => {
-            let prize = f("prize");
             let winners = read(WINNERS, 3);
+            let prizes = read(PRIZES, 3);
+            // Empty prize = "Random prize": the wheel picks one of the prizes still left.
+            let prize = match f("prize") {
+                p if !p.is_empty() => p,
+                _ => random_prize(&prizes, &winners, random()).unwrap_or_default(),
+            };
             let absent = read(ABSENT, 3);
             let present: Vec<Row> = people()
                 .into_iter()
@@ -123,7 +145,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 .collect();
             match pick(
                 &present,
-                &read(PRIZES, 3),
+                &prizes,
                 &winners,
                 &prize,
                 f("repeat") == "on",
@@ -131,7 +153,10 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             ) {
                 Ok(p) => {
                     append(WINNERS, &[&now(), &prize, &p[1]])?;
-                    req.respond(Response::from_string(format!("{}\t{}", p[1], p[2])))
+                    req.respond(Response::from_string(format!(
+                        "{prize}\t{}\t{}",
+                        p[1], p[2]
+                    )))
                 }
                 Err(e) => req.respond(Response::from_string(e).with_status_code(400)),
             }
@@ -248,6 +273,27 @@ fn note(winners: &[Row], absent: &[Row], id: &str) -> String {
     out.join(" | ")
 }
 
+/// A prize with draws left, weighted by how many are left.
+fn random_prize(prizes: &[Row], winners: &[Row], rnd: u64) -> Option<String> {
+    let left: Vec<(&Row, u64)> = prizes
+        .iter()
+        .map(|p| {
+            let used = winners.iter().filter(|w| w[1] == p[0]).count() as u64;
+            (p, p[1].parse::<u64>().unwrap_or(0).saturating_sub(used))
+        })
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    let total: u64 = left.iter().map(|(_, n)| n).sum();
+    let mut k = rnd.checked_rem(total)?;
+    for (p, n) in left {
+        if k < n {
+            return Some(p[0].clone());
+        }
+        k -= n;
+    }
+    None
+}
+
 /// Prize names this Staff ID won, for the list highlight and the Excel Note column.
 fn won(winners: &[Row], id: &str) -> Vec<String> {
     winners
@@ -316,75 +362,85 @@ fn admin_page() -> String {
     let qr = qrcode::QrCode::new(&url)
         .map(|c| {
             c.render::<qrcode::render::svg::Color>()
-                .min_dimensions(260, 260)
+                .min_dimensions(200, 200)
                 .build()
         })
         .unwrap_or_default();
-    let (people, prizes, winners) = (people(), read(PRIZES, 3), read(WINNERS, 3));
-    let absent = read(ABSENT, 3);
-    let list: String = people
+    ADMIN.replace("{QR}", &qr).replace("{URL}", &url)
+}
+
+fn title() -> String {
+    fs::read_to_string(path(SETTINGS))
+        .ok()
+        .map(|t| clean(&t))
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| "ASW Event".into())
+}
+
+/// Everything the admin page shows, polled every few seconds.
+fn state_json() -> String {
+    let (people, prizes, winners, absent) =
+        (people(), read(PRIZES, 3), read(WINNERS, 3), read(ABSENT, 3));
+    let name_of = |id: &str| {
+        people
+            .iter()
+            .find(|r| r[1] == id)
+            .map_or("", |r| &r[2])
+            .to_string()
+    };
+    let list = |v: Vec<String>| v.iter().map(|x| js(x)).collect::<Vec<_>>().join(",");
+    let ppl: Vec<String> = people
         .iter()
-        .rev()
         .map(|r| {
-            let w = won(&winners, &r[1]);
-            let badges: String = w
-                .iter()
-                .map(|p| format!("<span class=badge>{}</span>", esc(p)))
-                .collect();
-            let away = absent.iter().any(|a| a[2] == r[1]);
-            let badges = if away {
-                badges + "<span class=\"badge away\">Absent</span>"
-            } else {
-                badges
-            };
-            let cls = if away {
-                " class=away"
-            } else if w.is_empty() {
-                ""
-            } else {
-                " class=win"
-            };
             format!(
-                "<tr{cls}><td>{}</td><td class=n>{}</td><td>{}</td><td>{badges}</td></tr>",
-                esc(&r[1]),
-                esc(&r[2]),
-                r[0].get(11..16).unwrap_or(""),
+                "{{\"id\":{},\"name\":{},\"time\":{},\"prizes\":[{}],\"absent\":{}}}",
+                js(&r[1]),
+                js(&r[2]),
+                js(r[0].get(11..16).unwrap_or("")),
+                list(won(&winners, &r[1])),
+                absent.iter().any(|a| a[2] == r[1])
             )
         })
         .collect();
-    let prize_rows: String = prizes
+    let prz: Vec<String> = prizes
         .iter()
         .map(|p| {
-            let names: Vec<String> = winners
+            let ws: Vec<String> = winners
                 .iter()
                 .filter(|w| w[1] == p[0])
-                .map(|w| {
-                    let n = people.iter().find(|r| r[1] == w[2]).map_or("", |r| &r[2]);
-                    format!("{} ({})", esc(n), esc(&w[2]))
-                })
+                .map(|w| format!("{{\"id\":{},\"name\":{}}}", js(&w[2]), js(&name_of(&w[2]))))
                 .collect();
             format!(
-                "<tr><td><b>{}</b></td><td>{}</td><td>{}/{}</td><td>{}</td></tr>",
-                esc(&p[0]),
-                esc(&p[2]),
-                names.len(),
-                esc(&p[1]),
-                names.join("<br>")
+                "{{\"name\":{},\"qty\":{},\"value\":{},\"winners\":[{}]}}",
+                js(&p[0]),
+                p[1].parse::<u32>().unwrap_or(0),
+                js(&p[2]),
+                ws.join(",")
             )
         })
         .collect();
-    let options: String = prizes
-        .iter()
-        .map(|p| format!("<option>{}</option>", esc(&p[0])))
-        .collect();
-    ADMIN
-        .replace("{CSS}", CSS)
-        .replace("{QR}", &qr)
-        .replace("{URL}", &url)
-        .replace("{COUNT}", &people.len().to_string())
-        .replace("{ROWS}", &list)
-        .replace("{PRIZES}", &prize_rows)
-        .replace("{OPTIONS}", &options)
+    format!(
+        "{{\"title\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        js(&title()),
+        ppl.join(","),
+        prz.join(",")
+    )
+}
+
+/// JSON string literal; `<` escaped so the text is also safe inside HTML.
+fn js(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '<' => o.push_str("\\u003c"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
 }
 
 fn page(title: &str, msg: &str, back: bool) -> String {
@@ -463,37 +519,7 @@ const FORM: &str = concat!(
     "<button>Submit</button></form></main>"
 );
 
-const ADMIN: &str = concat!(
-    "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>ASW Event</title><style>",
-    "{CSS}",
-    "</style><main class=wide><div class=grid style=margin-top:0><section class=card><h2>ASW Event · Scan to register</h2>",
-    "<p class=note><b>Note:</b> connect your phone to the <b>same Wi-Fi</b> as this computer, then open the camera and scan the QR code below.</p>",
-    "<div class=qr>{QR}<p>{URL}</p></div></section>",
-    "<section class=card><a class=btn style=margin-top:0 href=/export>Export Excel</a><a class=\"btn alt\" style=margin-top:0 href=/admin>Refresh</a><h2 style=margin-top:16px>Registered: {COUNT}</h2><div class=scroll><table id=list><tr><th>Staff ID</th><th>Full Name</th><th>Time</th><th>Prize</th></tr>{ROWS}</table></div></section></div>",
-    "<div class=grid id=draw><section class=card><h2>Prizes</h2>",
-    "<form method=post action=/prize class=row><label>Prize<input name=name required maxlength=60 placeholder=\"e.g. First Prize\"></label>",
-    "<label>Value<input name=value maxlength=60 placeholder=\"e.g. iPhone\"></label>",
-    "<label>Quantity<input name=qty type=number min=1 value=1 required></label><button>Add prize</button></form>",
-    "<table style=margin-top:12px><tr><th>Prize</th><th>Value</th><th>Drawn</th><th>Winners</th></tr>{PRIZES}</table></section>",
-    "<section class=card><h2>Lucky Draw</h2><div class=row><label>Prize<select id=prize>{OPTIONS}</select></label></div>",
-    "<label class=check><input type=checkbox id=repeat> Previous winners can win again</label>",
-    "<button id=spin>Spin</button><button id=skip class=\"btn alt\" hidden>Skip (absent)</button><div id=show>Ready</div></section></div></main>",
-    "<script>",
-    "const show=document.getElementById('show'),spin=document.getElementById('spin');",
-    "spin.onclick=async()=>{const names=[...document.querySelectorAll('#list tr:not(.away) td.n')].map(t=>t.textContent);",
-    "if(!names.length){show.textContent='No participants yet';return}",
-    "spin.disabled=true;show.className='';",
-    "const body=new URLSearchParams({prize:document.getElementById('prize').value,repeat:document.getElementById('repeat').checked?'on':''});",
-    "const res=fetch('/draw',{method:'POST',body});",
-    "let d=40;while(d<380){show.textContent=names[Math.floor(Math.random()*names.length)];await new Promise(r=>setTimeout(r,d));d*=1.12}",
-    "const r=await res,t=await r.text();",
-    "if(!r.ok){show.textContent=t;spin.disabled=false;return}",
-    "const [id,name]=t.split('\\t');show.className='done';show.textContent='\\u{1F389} '+name+' ('+id+')';",
-    "spin.textContent='Next';spin.disabled=false;spin.onclick=()=>location.reload();",
-    "const skip=document.getElementById('skip');skip.hidden=false;skip.onclick=async()=>{skip.disabled=true;",
-    "await fetch('/skip',{method:'POST',body:new URLSearchParams({prize:body.get('prize'),id})});location.reload()}};",
-    "</script>"
-);
+const ADMIN: &str = include_str!("admin.html");
 
 #[cfg(test)]
 mod tests {
@@ -545,6 +571,24 @@ mod tests {
         let full = vec![row("t", "First", "A1")];
         assert!(pick(&people, &prizes, &full, "First", true, 0).is_err());
         assert!(pick(&people, &prizes, &[], "Nope", true, 0).is_err());
+    }
+
+    #[test]
+    fn json_escapes() {
+        assert_eq!(js("a\"b\\<\n"), "\"a\\\"b\\\\\\u003c\\u000a\"");
+    }
+
+    #[test]
+    fn random_prize_weights() {
+        let prizes = vec![row("First", "1", ""), row("Second", "2", "")];
+        let won = vec![row("t", "First", "A1")];
+        // First is used up, so every pick is Second.
+        for r in 0..5 {
+            assert_eq!(random_prize(&prizes, &won, r).unwrap(), "Second");
+        }
+        assert_eq!(random_prize(&prizes, &[], 0).unwrap(), "First");
+        assert_eq!(random_prize(&prizes, &[], 2).unwrap(), "Second");
+        assert!(random_prize(&[], &[], 3).is_none());
     }
 
     #[test]

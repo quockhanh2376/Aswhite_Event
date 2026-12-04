@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASW Event</title>
+<style>
+:root{--card:rgba(255,255,255,.94);--ink:#1d1b3a;--muted:#6b6a86;--blue:#2563eb;--gold:#f5b400;--red:#ef3b3b;--fs:clamp(12px,0.95vw,22px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI",system-ui,sans-serif;font-size:var(--fs);color:var(--ink);background:radial-gradient(circle at 50% 30%,#6d4bff 0%,#3b1d9a 45%,#1a0f55 100%);overflow:hidden}
+button{font:inherit;cursor:pointer;border:0;border-radius:.7em;padding:.55em 1.1em;color:#fff;background:#2d2470;display:inline-flex;align-items:center;gap:.4em}
+button:disabled{opacity:.6;cursor:default}
+.app{height:100vh;display:grid;grid-template-rows:auto 1fr auto;gap:1.2vh;padding:1.2vh 1.2vw}
+header{display:flex;align-items:center;gap:1em;color:#fff}
+header h1{margin:0;font-size:2em;font-style:italic;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+.pill{background:linear-gradient(#ff6a3d,#d9261c);border:2px solid #ffd36b;border-radius:999px;padding:.2em .9em;font-weight:800;font-style:italic;color:#ffe27a;font-size:1.3em}
+header .tools{margin-left:auto;display:flex;gap:.6em}
+header .tools button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35)}
+.main{display:grid;grid-template-columns:1fr 1.25fr 1.35fr;gap:1.2vw;min-height:0}
+.bottom{display:grid;grid-template-columns:1fr 1.25fr 1.35fr;gap:1.2vw;align-items:end}
+.card{background:var(--card);border-radius:1em;padding:1em;box-shadow:0 8px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;min-height:0}
+.card h2{margin:0 0 .6em;font-size:1.35em;display:flex;align-items:center;gap:.4em}
+.card h2 .total{margin-left:auto;font-size:.7em;background:#2d2470;color:#fff;border-radius:.6em;padding:.25em .7em}
+.note{background:#eef2ff;border-radius:.7em;padding:.7em;color:#333;line-height:1.35}
+.qr{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:.6em}
+.qr svg{height:100%;max-height:34vh;width:auto;background:#fff;border-radius:.6em;padding:.4em}
+.url{text-align:center;background:#f1f1f7;border-radius:999px;padding:.4em;font-weight:600}
+.wheelbox{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;position:relative}
+.wheelwrap{position:relative;height:100%;max-height:62vh;aspect-ratio:1}
+.wheelwrap svg{width:100%;height:100%;transition:transform 5.5s cubic-bezier(.12,.67,.12,1);filter:drop-shadow(0 0 2vh rgba(255,200,60,.55))}
+.pointer{position:absolute;top:-1.5%;left:50%;transform:translateX(-50%);width:0;height:0;border-left:1.6vh solid transparent;border-right:1.6vh solid transparent;border-top:3.2vh solid var(--red);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));z-index:2}
+.hub{position:absolute;inset:36%;border-radius:50%;background:radial-gradient(#8b1d1d,#4a0b0b);border:.5vh solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffd96b;font-weight:900;text-align:center;line-height:1.05;font-size:1.4em}
+.list{flex:1;overflow:hidden;position:relative;border-radius:.6em;background:#fff}
+.list:hover{overflow-y:auto}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:#f4f4fb;z-index:1;text-align:left;padding:.5em;color:var(--muted);font-size:.9em}
+td{padding:.45em .5em;border-bottom:1px solid #eee;white-space:nowrap}
+td.n{white-space:normal;font-weight:600}
+tr.win td{background:#fff3c4}
+tr.away td{color:#9a9aae;text-decoration:line-through}
+tr.away .badge{text-decoration:none}
+tr.fresh td{animation:fresh 2.5s ease 3}
+@keyframes fresh{50%{background:#c7f9d4}}
+.badge{display:inline-block;border-radius:999px;padding:.1em .6em;font-size:.8em;font-weight:700;color:#5a3d00;background:var(--gold);margin:.1em}
+.badge.first{background:var(--red);color:#fff}
+.badge.away{background:#8c8ca1;color:#fff}
+.welcome{position:absolute;left:0;right:0;top:0;z-index:3;background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff;font-size:1.5em;font-weight:800;padding:.6em 1em;border-radius:.6em;transform:translateY(-120%);transition:transform .4s}
+.welcome.show{transform:none}
+.welcome small{display:block;font-size:.6em;font-weight:600;opacity:.9}
+.row{display:flex;gap:.5em;align-items:end}
+.row label{flex:1;font-weight:600;font-size:.9em}
+input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0;border-radius:.5em;background:#fff;margin-top:.25em}
+.add{width:100%;justify-content:center;background:var(--blue);margin:.6em 0}
+.prizes{max-height:18vh;overflow:auto}
+.controls{display:flex;justify-content:center;align-items:center;gap:1em;padding-bottom:1vh}
+#spin{font-size:2.1em;font-weight:900;padding:.35em 1.6em;border-radius:999px;background:linear-gradient(#ff6b4a,#e0261b);border:3px solid #ffd36b;box-shadow:0 0 2.5vh rgba(255,120,60,.8)}
+.ghost{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.45);font-size:1.15em}
+.check{display:flex;align-items:center;gap:.5em;margin:.7em 0;font-weight:400}
+.check input{width:auto;margin:0}
+#status{width:100%;justify-content:center;font-size:1.6em;font-weight:800;padding:.5em;background:linear-gradient(#22a447,#147a31);border-radius:.8em;cursor:default}
+.overlay{position:fixed;inset:0;background:rgba(10,5,40,.75);display:none;align-items:center;justify-content:center;z-index:10}
+.overlay.show{display:flex}
+.pop{background:linear-gradient(#fff,#fff6dc);border:.5vh solid var(--gold);border-radius:1.2em;padding:4vh 4vw;text-align:center;min-width:40vw;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+.pop .prize{color:#b45309;font-weight:800;font-size:1.6em}
+.pop .who{font-size:3.6em;font-weight:900;margin:.2em 0;color:#7c1d1d}
+.pop .id{font-size:1.6em;color:var(--muted);font-weight:700}
+.pop .btns{display:flex;gap:1em;justify-content:center;margin-top:3vh}
+.pop .btns button{font-size:1.3em;padding:.5em 1.5em}
+.next{background:var(--blue)}
+.skip{background:#6b6a86}
+.confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:11;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.modal input{font-size:1.2em}
+[hidden]{display:none!important}
+@media (max-width:1000px){body{overflow:auto}.app{height:auto}.main,.bottom{grid-template-columns:1fr}.wheelwrap{max-height:50vh}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 id="title">ASW Event</h1><span class="pill">Lucky Draw 🎁</span>
+    <div class="tools">
+      <button onclick="location.href='/export'">⬇ Export Excel</button>
+      <button onclick="load(true)">⟳ Refresh</button>
+      <button onclick="shuffle()">⇄ Shuffle</button>
+      <button onclick="fullscreen()">⛶ Fullscreen</button>
+      <button onclick="openSettings()">⚙ Settings</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="card">
+      <h2>📱 Scan to Register</h2>
+      <div class="note">Connect your phone to the <b>same Wi-Fi</b> as this computer, then open the camera and scan the QR code to register.</div>
+      <div class="qr">{QR}</div>
+      <div class="url">{URL}</div>
+    </section>
+
+    <section class="wheelbox">
+      <div class="wheelwrap">
+        <div class="pointer"></div>
+        <svg id="wheel" viewBox="-110 -110 220 220"></svg>
+        <div class="hub"><span>🎁</span><span>LUCKY<br>DRAW</span><span>★★★</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>👥 Registered Staff <span class="total">Total: <b id="count">0</b></span></h2>
+      <div style="position:relative;flex:1;display:flex;min-height:0;overflow:hidden;border-radius:.6em">
+      <div class="welcome" id="welcome"></div>
+      <div class="list" id="list">
+        <table><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th><th>Prize</th></tr></thead><tbody id="rows"></tbody></table>
+      </div></div>
+    </section>
+  </div>
+
+  <div class="bottom">
+    <section class="card">
+      <h2>🎁 Prizes</h2>
+      <form class="row" id="prizeForm">
+        <label>Prize Name<input name="name" required maxlength="60" placeholder="e.g. First Prize"></label>
+        <label>Value<input name="value" maxlength="60" placeholder="e.g. iPhone 16"></label>
+        <label style="flex:.5">Quantity<input name="qty" type="number" min="1" value="1" required></label>
+      </form>
+      <button class="add" form="prizeForm">＋ Add Prize</button>
+      <div class="prizes"><table><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Winner</th></tr></thead><tbody id="prizeRows"></tbody></table></div>
+    </section>
+
+    <section class="controls">
+      <button class="ghost" onclick="shuffle()">⇄ Shuffle</button>
+      <button id="spin" onclick="spin()">▶ Spin</button>
+      <button class="ghost" onclick="resetDraw()">⟲ Reset</button>
+    </section>
+
+    <section class="card">
+      <h2>🎯 Lucky Draw Settings</h2>
+      <label style="font-weight:600">Select Prize<select id="prize"></select></label>
+      <label class="check"><input type="checkbox" id="repeat"> Previous winners can win again</label>
+      <button id="status" disabled>✔ Ready</button>
+    </section>
+  </div>
+</div>
+
+<div class="overlay" id="result">
+  <div class="pop">
+    <div style="font-size:2em">🎉 Congratulations! 🎉</div>
+    <div class="prize" id="rPrize"></div>
+    <div class="who" id="rName"></div>
+    <div class="id" id="rId"></div>
+    <div class="btns"><button class="next" onclick="closeResult()">Next ▶</button><button class="skip" id="skipBtn">Skip (absent)</button></div>
+  </div>
+</div>
+
+<div class="overlay modal" id="settings">
+  <form class="pop" id="settingsForm" style="text-align:left">
+    <h2 style="margin-top:0">⚙ Settings</h2>
+    <label style="font-weight:600">Event title<input id="titleInput" maxlength="80"></label>
+    <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
+  </form>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let state = {people: [], prizes: []}, lastJson = '', known = null, order = null, spinning = false, angle = 0;
+
+// Wheel slices are the prizes still left (repeated to fill the wheel); the server picks the result.
+const COLORS = ['#ff3d7f','#ff5a36','#ff9f1c','#ffd23f','#7bd389','#2bb673','#18a0d6','#3a6ff7','#7b4dff','#c03fe0'];
+let slices = [], wheelKey = null;
+function drawWheel() {
+  const left = state.prizes.filter(p => p.winners.length < p.qty).map(p => p.name);
+  const names = left.length ? left : ['🎁'];
+  const key = names.join('\u0001');
+  if (key === wheelKey) return;
+  wheelKey = key;
+  slices = [];
+  while (slices.length < 8) slices.push(...names);
+  const n = slices.length, r = 100, svg = ['<circle r="108" fill="#f5b400"/><circle r="103" fill="#7a1010"/>'];
+  slices.forEach((name, i) => {
+    const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
+    const p = a => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+    const color = COLORS[(names.indexOf(name) * 3 + i) % COLORS.length];
+    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${color}" stroke="#fff" stroke-width="1"/>`);
+    const deg = ((a0 + a1) / 2) * 180 / Math.PI;
+    const label = name.length > 14 ? name.slice(0, 13) + '…' : name;
+    svg.push(`<g transform="rotate(${deg.toFixed(1)})"><text x="62" y="0" font-size="${n > 12 ? 7 : 9}" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central" stroke="rgba(0,0,0,.35)" stroke-width=".6" paint-order="stroke">${esc(label)}</text></g>`);
+  });
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * 2 * Math.PI;
+    svg.push(`<circle cx="${(105.5 * Math.cos(a)).toFixed(1)}" cy="${(105.5 * Math.sin(a)).toFixed(1)}" r="2" fill="#fff6c2"/>`);
+  }
+  $('wheel').innerHTML = svg.join('');
+}
+
+async function load(force) {
+  try {
+    const r = await fetch('/state'), text = await r.text();
+    if (text === lastJson && !force) return;
+    lastJson = text; state = JSON.parse(text);
+  } catch { return; }
+  $('title').textContent = state.title; document.title = state.title;
+  const ids = new Set(state.people.map(p => p.id));
+  const fresh = known ? state.people.filter(p => !known.has(p.id)) : [];
+  known = ids;
+  if (order) order = order.filter(id => ids.has(id)).concat(state.people.map(p => p.id).filter(id => !order.includes(id)));
+  renderList(new Set(fresh.map(p => p.id)));
+  renderPrizes();
+  if (!spinning) drawWheel();
+  fresh.forEach(welcome);
+}
+
+function renderList(fresh) {
+  const byId = Object.fromEntries(state.people.map(p => [p.id, p]));
+  const people = order ? order.map(id => byId[id]) : [...state.people].reverse();
+  const firstPrize = state.prizes[0] && state.prizes[0].name;
+  const row = (p, i) => {
+    const badges = p.prizes.map(z => `<span class="badge ${z === firstPrize ? 'first' : ''}">🏆 ${esc(z)}</span>`).join('') + (p.absent ? '<span class="badge away">Absent</span>' : '');
+    const cls = [p.absent ? 'away' : p.prizes.length ? 'win' : '', fresh.has(p.id) ? 'fresh' : ''].join(' ');
+    return `<tr class="${cls}"><td>${i + 1}</td><td>${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td>${badges}</td></tr>`;
+  };
+  const html = people.map(row).join('');
+  $('count').textContent = state.people.length;
+  $('rows').innerHTML = html;
+  // Duplicate the rows when they overflow so the auto-scroll can loop seamlessly.
+  const list = $('list');
+  if (list.scrollHeight > list.clientHeight + 4) $('rows').innerHTML = html + html.replace(/class="([^"]*)fresh/g, 'class="$1');
+}
+
+function renderPrizes() {
+  const sel = $('prize'), cur = sel.value;
+  $('prizeRows').innerHTML = state.prizes.map((p, i) => `<tr><td>${i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td class="n">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td></tr>`).join('');
+  sel.innerHTML = '<option value="">🎲 Random prize</option>' + state.prizes.map(p => `<option ${p.winners.length >= p.qty ? 'disabled' : ''}>${esc(p.name)}</option>`).join('');
+  sel.value = state.prizes.some(p => p.name === cur && p.winners.length < p.qty) ? cur : '';
+}
+
+// Slow endless scroll of the staff list; hovering pauses it so people can scroll by hand.
+(function autoScroll() {
+  const list = $('list'); let hover = false, acc = 0;
+  list.onmouseenter = () => hover = true; list.onmouseleave = () => hover = false;
+  list.ontouchstart = () => hover = true; list.ontouchend = () => setTimeout(() => hover = false, 4000);
+  (function step() {
+    const half = list.scrollHeight / 2;
+    if (!hover && list.scrollHeight > list.clientHeight + 4) {
+      acc += 0.35; const px = Math.floor(acc); acc -= px;
+      list.scrollTop += px;
+      if (list.scrollTop >= half) list.scrollTop -= half;
+    }
+    requestAnimationFrame(step);
+  })();
+})();
+
+let welcomeQueue = [], welcomeBusy = false;
+function welcome(p) {
+  welcomeQueue.push(p);
+  if (welcomeBusy) return;
+  (function next() {
+    const w = welcomeQueue.shift(), el = $('welcome');
+    if (!w) { welcomeBusy = false; return; }
+    welcomeBusy = true;
+    el.innerHTML = `Welcome, ${esc(w.name)}! 👋<small>${esc(w.id)} · registered successfully</small>`;
+    el.classList.add('show');
+    setTimeout(() => { el.classList.remove('show'); setTimeout(next, 500); }, 5000);
+  })();
+}
+
+function shuffle() {
+  const ids = state.people.map(p => p.id);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  order = ids; renderList(new Set());
+}
+
+async function spin() {
+  if (spinning) return;
+  if (!state.prizes.some(p => p.winners.length < p.qty)) return status('Add a prize first');
+  spinning = true; $('spin').disabled = true; status('Spinning…');
+  const body = new URLSearchParams({prize: $('prize').value, repeat: $('repeat').checked ? 'on' : ''});
+  const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
+  if (!res.ok) { spinning = false; $('spin').disabled = false; return status(text); }
+  const [prize, id, name] = text.split('\t');
+  // Land the pointer (top) on a slice of the won prize.
+  const hits = slices.map((s, i) => s === prize ? i : -1).filter(i => i >= 0);
+  const i = hits.length ? hits[Math.floor(Math.random() * hits.length)] : 0;
+  const center = (i + 0.5) * 360 / slices.length;
+  angle += 360 * 6 + ((((-center - angle) % 360) + 360) % 360);
+  $('wheel').style.transform = `rotate(${angle}deg)`;
+  await new Promise(r => setTimeout(r, 5700));
+  spinning = false; $('spin').disabled = false;
+  $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
+  $('skipBtn').disabled = false;
+  $('skipBtn').onclick = async () => {
+    $('skipBtn').disabled = true;
+    await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})});
+    closeResult(); status('Skipped – spin again');
+  };
+  $('result').classList.add('show'); confetti(); status('✔ Ready'); load(true);
+}
+
+function closeResult() { hide('result'); load(true); }
+function hide(id) { $(id).classList.remove('show'); }
+function status(t) { $('status').textContent = t; }
+
+function confetti() {
+  const colors = ['#ff3d7f','#ffd23f','#2bb673','#3a6ff7','#ff9f1c','#c03fe0'];
+  for (let i = 0; i < 120; i++) {
+    const d = document.createElement('div'); d.className = 'confetti';
+    d.style.left = Math.random() * 100 + 'vw'; d.style.background = colors[i % colors.length];
+    d.style.animationDuration = 2 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * .6 + 's';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 5500);
+  }
+}
+
+async function resetDraw() {
+  if (!confirm('Reset all draw results? Registered staff and prizes are kept. A backup of the results is saved.')) return;
+  await fetch('/reset', {method: 'POST'}); status('✔ Ready'); load(true);
+}
+
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+}
+
+function openSettings() { $('titleInput').value = state.title; $('settings').classList.add('show'); $('titleInput').focus(); }
+$('settingsForm').onsubmit = async e => {
+  e.preventDefault();
+  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value})});
+  hide('settings'); load(true);
+};
+
+$('prizeForm').onsubmit = async e => {
+  e.preventDefault();
+  await fetch('/prize', {method: 'POST', body: new URLSearchParams(new FormData(e.target))});
+  e.target.reset(); load(true);
+};
+
+load(true); setInterval(load, 3000);
+</script>
+</body>
+</html>
