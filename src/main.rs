@@ -12,6 +12,7 @@ const PORT: u16 = 8090;
 const PEOPLE: &str = "asw-event-data.txt"; // time, staff id, name
 const PRIZES: &str = "asw-event-prizes.txt"; // prize, quantity, value
 const WINNERS: &str = "asw-event-winners.txt"; // time, prize, staff id
+const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped winners)
 
 type Row = Vec<String>;
 
@@ -115,8 +116,13 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         (Method::Post, "/draw") if local => {
             let prize = f("prize");
             let winners = read(WINNERS, 3);
+            let absent = read(ABSENT, 3);
+            let present: Vec<Row> = people()
+                .into_iter()
+                .filter(|r| !absent.iter().any(|a| a[2] == r[1]))
+                .collect();
             match pick(
-                &people(),
+                &present,
                 &read(PRIZES, 3),
                 &winners,
                 &prize,
@@ -130,9 +136,26 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 Err(e) => req.respond(Response::from_string(e).with_status_code(400)),
             }
         }
+        (Method::Post, "/skip") if local => {
+            // Winner not present: undo the win and keep them out of later draws.
+            let (prize, id) = (f("prize"), f("id"));
+            let mut winners = read(WINNERS, 3);
+            if let Some(i) = winners.iter().position(|w| w[1] == prize && w[2] == id) {
+                winners.remove(i);
+                let text: String = winners.iter().map(|w| w.join("\t") + "\n").collect();
+                fs::write(path(WINNERS), text)?;
+                append(ABSENT, &[&now(), &prize, &id])?;
+            }
+            req.respond(Response::empty(204))
+        }
         (Method::Get, "/export") if local => {
-            let bytes = xlsx(&people(), &read(PRIZES, 3), &read(WINNERS, 3))
-                .map_err(std::io::Error::other)?;
+            let bytes = xlsx(
+                &people(),
+                &read(PRIZES, 3),
+                &read(WINNERS, 3),
+                &read(ABSENT, 3),
+            )
+            .map_err(std::io::Error::other)?;
             let name = chrono::Local::now().format("ASW-Event-%Y%m%d-%H%M.xlsx");
             req.respond(
                 Response::from_data(bytes)
@@ -211,6 +234,20 @@ fn pick<'a>(
     Ok(pool[(rnd % pool.len() as u64) as usize])
 }
 
+/// Note text for a Staff ID: prizes won, and prizes skipped because they were absent.
+fn note(winners: &[Row], absent: &[Row], id: &str) -> String {
+    let w = won(winners, id);
+    let a = won(absent, id);
+    let mut out = Vec::new();
+    if !w.is_empty() {
+        out.push(format!("Winner: {}", w.join("; ")));
+    }
+    if !a.is_empty() {
+        out.push(format!("Absent (skipped: {})", a.join("; ")));
+    }
+    out.join(" | ")
+}
+
 /// Prize names this Staff ID won, for the list highlight and the Excel Note column.
 fn won(winners: &[Row], id: &str) -> Vec<String> {
     winners
@@ -224,6 +261,7 @@ fn xlsx(
     people: &[Row],
     prizes: &[Row],
     winners: &[Row],
+    absent: &[Row],
 ) -> Result<Vec<u8>, rust_xlsxwriter::XlsxError> {
     let mut wb = rust_xlsxwriter::Workbook::new();
     let bold = rust_xlsxwriter::Format::new().set_bold();
@@ -241,9 +279,9 @@ fn xlsx(
         for (c, v) in r.iter().enumerate() {
             ws.write_string(row, c as u16 + 1, v)?;
         }
-        let w = won(winners, &r[1]);
-        if !w.is_empty() {
-            ws.write_string(row, 4, format!("Winner: {}", w.join("; ")))?;
+        let n = note(winners, absent, &r[1]);
+        if !n.is_empty() {
+            ws.write_string(row, 4, n)?;
         }
     }
     for (c, w) in [6, 20, 14, 32, 40].iter().enumerate() {
@@ -283,6 +321,7 @@ fn admin_page() -> String {
         })
         .unwrap_or_default();
     let (people, prizes, winners) = (people(), read(PRIZES, 3), read(WINNERS, 3));
+    let absent = read(ABSENT, 3);
     let list: String = people
         .iter()
         .rev()
@@ -292,7 +331,19 @@ fn admin_page() -> String {
                 .iter()
                 .map(|p| format!("<span class=badge>{}</span>", esc(p)))
                 .collect();
-            let cls = if w.is_empty() { "" } else { " class=win" };
+            let away = absent.iter().any(|a| a[2] == r[1]);
+            let badges = if away {
+                badges + "<span class=\"badge away\">Absent</span>"
+            } else {
+                badges
+            };
+            let cls = if away {
+                " class=away"
+            } else if w.is_empty() {
+                ""
+            } else {
+                " class=win"
+            };
             format!(
                 "<tr{cls}><td>{}</td><td class=n>{}</td><td>{}</td><td>{badges}</td></tr>",
                 esc(&r[1]),
@@ -401,7 +452,7 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-const CSS: &str = "body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1b1f24}main{max-width:560px;margin:0 auto;padding:24px 16px}main.wide{max-width:1200px;padding-top:12px}h1{font-size:1.4rem}h2{font-size:1.15rem;margin:0 0 8px}label{display:block;margin:16px 0 6px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:12px;font-size:1rem;border:1px solid #c5cad3;border-radius:8px;background:#fff}.sid{display:flex;align-items:center;border:1px solid #c5cad3;border-radius:8px;background:#fff}.sid span{padding:0 4px 0 12px;font-weight:700;font-size:1rem}.sid input{border:0;padding-left:0;outline:none;background:transparent}.sid:focus-within{outline:2px solid #1f6feb}button,.btn{display:inline-block;margin:16px 8px 0 0;padding:12px 20px;font-size:1rem;border:0;border-radius:8px;background:#1f6feb;color:#fff;text-decoration:none;cursor:pointer}.btn.alt{background:#57606a}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid #e3e6ea;text-align:left;vertical-align:top}.note{background:#fff7d6;border:1px solid #e9d27a;padding:12px;border-radius:8px}.card{background:#fff;border-radius:12px;padding:16px}.qr{text-align:center}.qr svg{width:80%;height:auto}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;margin-top:16px}.scroll{max-height:520px;overflow:auto}tr.win td{background:#fff1c2}.badge{display:inline-block;background:#d4a106;color:#fff;border-radius:999px;padding:2px 8px;margin:2px;font-size:.8rem}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:120px}.check{display:flex;gap:8px;align-items:center;font-weight:400}.check input{width:auto}#show{font-size:2.2rem;font-weight:800;text-align:center;padding:28px 8px;margin-top:16px;border-radius:12px;background:#1b1f24;color:#fff;min-height:1.2em}#show.done{background:#d4a106}#spin{font-size:1.3rem;padding:16px 40px}@media(max-width:800px){.grid{grid-template-columns:1fr}}";
+const CSS: &str = "[hidden]{display:none!important}body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1b1f24}main{max-width:560px;margin:0 auto;padding:24px 16px}main.wide{max-width:1200px;padding-top:12px}h1{font-size:1.4rem}h2{font-size:1.15rem;margin:0 0 8px}label{display:block;margin:16px 0 6px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:12px;font-size:1rem;border:1px solid #c5cad3;border-radius:8px;background:#fff}.sid{display:flex;align-items:center;border:1px solid #c5cad3;border-radius:8px;background:#fff}.sid span{padding:0 4px 0 12px;font-weight:700;font-size:1rem}.sid input{border:0;padding-left:0;outline:none;background:transparent}.sid:focus-within{outline:2px solid #1f6feb}button,.btn{display:inline-block;margin:16px 8px 0 0;padding:12px 20px;font-size:1rem;border:0;border-radius:8px;background:#1f6feb;color:#fff;text-decoration:none;cursor:pointer}.btn.alt{background:#57606a}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid #e3e6ea;text-align:left;vertical-align:top}.note{background:#fff7d6;border:1px solid #e9d27a;padding:12px;border-radius:8px}.card{background:#fff;border-radius:12px;padding:16px}.qr{text-align:center}.qr svg{width:80%;height:auto}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;margin-top:16px}.scroll{max-height:520px;overflow:auto}tr.win td{background:#fff1c2}tr.away td{color:#8c959f;text-decoration:line-through}tr.away .badge{text-decoration:none}.badge.away{background:#8c959f}.badge{display:inline-block;background:#d4a106;color:#fff;border-radius:999px;padding:2px 8px;margin:2px;font-size:.8rem}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:120px}.check{display:flex;gap:8px;align-items:center;font-weight:400}.check input{width:auto}#show{font-size:2.2rem;font-weight:800;text-align:center;padding:28px 8px;margin-top:16px;border-radius:12px;background:#1b1f24;color:#fff;min-height:1.2em}#show.done{background:#d4a106}#spin{font-size:1.3rem;padding:16px 40px}@media(max-width:800px){.grid{grid-template-columns:1fr}}";
 
 const FORM: &str = concat!(
     "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>ASW Event</title><style>",
@@ -426,10 +477,10 @@ const ADMIN: &str = concat!(
     "<table style=margin-top:12px><tr><th>Prize</th><th>Value</th><th>Drawn</th><th>Winners</th></tr>{PRIZES}</table></section>",
     "<section class=card><h2>Lucky Draw</h2><div class=row><label>Prize<select id=prize>{OPTIONS}</select></label></div>",
     "<label class=check><input type=checkbox id=repeat> Previous winners can win again</label>",
-    "<button id=spin>Spin</button><div id=show>Ready</div></section></div></main>",
+    "<button id=spin>Spin</button><button id=skip class=\"btn alt\" hidden>Skip (absent)</button><div id=show>Ready</div></section></div></main>",
     "<script>",
     "const show=document.getElementById('show'),spin=document.getElementById('spin');",
-    "spin.onclick=async()=>{const names=[...document.querySelectorAll('#list td.n')].map(t=>t.textContent);",
+    "spin.onclick=async()=>{const names=[...document.querySelectorAll('#list tr:not(.away) td.n')].map(t=>t.textContent);",
     "if(!names.length){show.textContent='No participants yet';return}",
     "spin.disabled=true;show.className='';",
     "const body=new URLSearchParams({prize:document.getElementById('prize').value,repeat:document.getElementById('repeat').checked?'on':''});",
@@ -438,7 +489,9 @@ const ADMIN: &str = concat!(
     "const r=await res,t=await r.text();",
     "if(!r.ok){show.textContent=t;spin.disabled=false;return}",
     "const [id,name]=t.split('\\t');show.className='done';show.textContent='\\u{1F389} '+name+' ('+id+')';",
-    "spin.textContent='Next';spin.disabled=false;spin.onclick=()=>location.reload()};",
+    "spin.textContent='Next';spin.disabled=false;spin.onclick=()=>location.reload();",
+    "const skip=document.getElementById('skip');skip.hidden=false;skip.onclick=async()=>{skip.disabled=true;",
+    "await fetch('/skip',{method:'POST',body:new URLSearchParams({prize:body.get('prize'),id})});location.reload()}};",
     "</script>"
 );
 
@@ -495,10 +548,23 @@ mod tests {
     }
 
     #[test]
+    fn note_text() {
+        let w = vec![row("t", "First", "A1")];
+        let a = vec![row("t", "Second", "A1")];
+        assert_eq!(
+            note(&w, &a, "A1"),
+            "Winner: First | Absent (skipped: Second)"
+        );
+        assert_eq!(note(&w, &a, "B2"), "");
+    }
+
+    #[test]
     fn xlsx_builds() {
         let people = vec![row("t", "ASWVN083", "=1+1")];
         let prizes = vec![row("First", "1", "TV")];
         let winners = vec![row("t", "First", "ASWVN083")];
-        assert!(xlsx(&people, &prizes, &winners).unwrap().starts_with(b"PK"));
+        assert!(xlsx(&people, &prizes, &winners, &[])
+            .unwrap()
+            .starts_with(b"PK"));
     }
 }

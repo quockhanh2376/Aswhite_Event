@@ -9,6 +9,8 @@ QR check-in for events: Staff ID (ASWVN + digits) and full name, prizes, lucky d
 3. **Prizes**: add each prize with its value and quantity.
 4. **Lucky Draw**: pick a prize and click **Spin**. Nobody wins the same prize twice; tick
    "Previous winners can win again" to let earlier winners into the draw.
+   If the winner is not present, click **Skip (absent)**: the win is undone, the person is marked Absent
+   and left out of later draws, then spin again.
 5. **Export Excel**: sheet *Participants* (with a Note column showing prizes won) and sheet *Winners*.
 
 Data is kept as text files next to the exe: `asw-event-data.txt`, `asw-event-prizes.txt`, `asw-event-winners.txt`.
