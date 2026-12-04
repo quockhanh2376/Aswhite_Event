@@ -4,218 +4,293 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ASW Event</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--card:rgba(255,255,255,.94);--ink:#1d1b3a;--muted:#6b6a86;--blue:#2563eb;--gold:#f5b400;--red:#ef3b3b;--fs:clamp(12px,0.95vw,22px)}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 50% 42%,#6833ff 0%,#32138c 42%,#17084a 85%,#0e0430 100%)}
+body::before{content:"";position:fixed;inset:-50%;background:repeating-conic-gradient(from 0deg,rgba(128,84,255,.14) 0deg 10deg,transparent 10deg 20deg);pointer-events:none}
 body.custom{background:linear-gradient(rgba(10,5,40,.35),rgba(10,5,40,.35)),var(--bg) center/cover no-repeat fixed}
-body{font-family:"Segoe UI",system-ui,sans-serif;font-size:var(--fs);color:var(--ink);background:radial-gradient(circle at 50% 30%,#6d4bff 0%,#3b1d9a 45%,#1a0f55 100%);overflow:hidden}
-button{font:inherit;cursor:pointer;border:0;border-radius:.7em;padding:.55em 1.1em;color:#fff;background:#2d2470;display:inline-flex;align-items:center;gap:.4em}
+body.custom::before{display:none}
+.deco{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.deco i{position:absolute;border-radius:2px;opacity:.9}
+button{font-family:inherit;cursor:pointer;border:0}
 button:disabled{opacity:.6;cursor:default}
-.app{height:100vh;display:grid;grid-template-rows:auto 1fr auto;gap:1.2vh;padding:1.2vh 1.2vw}
-header{display:flex;align-items:center;gap:1em;color:#fff}
-header h1{margin:0;font-size:2em;font-style:italic;text-shadow:0 2px 8px rgba(0,0,0,.35)}
-.pill{background:linear-gradient(#ff6a3d,#d9261c);border:2px solid #ffd36b;border-radius:999px;padding:.2em .9em;font-weight:800;font-style:italic;color:#ffe27a;font-size:1.3em}
-header .tools{margin-left:auto;display:flex;gap:.6em}
-header .tools button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35)}
-.main{display:grid;grid-template-columns:1fr 1.25fr 1.35fr;gap:1.2vw;min-height:0}
-.bottom{display:grid;grid-template-columns:1fr 1.25fr 1.35fr;gap:1.2vw;align-items:end}
-.card{background:var(--card);border-radius:1em;padding:1em;box-shadow:0 8px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;min-height:0}
-.card h2{margin:0 0 .6em;font-size:1.35em;display:flex;align-items:center;gap:.4em}
-.card h2 .total{margin-left:auto;font-size:.7em;background:#2d2470;color:#fff;border-radius:.6em;padding:.25em .7em}
-.note{background:#eef2ff;border-radius:.7em;padding:.7em;color:#333;line-height:1.35}
-.qr{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:.6em}
-.qr svg{height:100%;max-height:34vh;width:auto;background:#fff;border-radius:.6em;padding:.4em}
-.url{text-align:center;background:#f1f1f7;border-radius:999px;padding:.4em;font-weight:600}
-.wheelbox{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;position:relative}
-.wheelwrap{position:relative;flex:1;min-height:0;max-height:62vh;aspect-ratio:1}
-.now{color:#fff;text-align:center;font-weight:800;font-size:1.5em;margin-bottom:1vh;text-shadow:0 2px 6px rgba(0,0,0,.4)}
-.now b{color:#ffd96b}
-.again{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:3em;font-weight:900;color:#fff;text-shadow:0 0 2vh #ff3d7f;pointer-events:none;opacity:0;transition:opacity .3s;z-index:3}
-.again.show{opacity:1}
-tr.nextrow td{background:#e0f2fe;font-weight:700}
-.mini{padding:.15em .45em;background:#eef0f7;color:#333;font-size:.85em;margin-left:.15em}
-.prizes{max-height:22vh;overflow:auto}
-.wheelwrap svg{width:100%;height:100%;transition:transform 5.5s cubic-bezier(.12,.67,.12,1);filter:drop-shadow(0 0 2vh rgba(255,200,60,.55))}
-.pointer{position:absolute;top:-1.5%;left:50%;transform:translateX(-50%);width:0;height:0;border-left:1.6vh solid transparent;border-right:1.6vh solid transparent;border-top:3.2vh solid var(--red);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));z-index:2}
-.hub{position:absolute;inset:36%;border-radius:50%;background:radial-gradient(#8b1d1d,#4a0b0b);border:.5vh solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffd96b;font-weight:900;text-align:center;line-height:1.05;font-size:1.4em}
-.list{flex:1;overflow:hidden;position:relative;border-radius:.6em;background:#fff}
-.list:hover{overflow-y:auto}
-table{width:100%;border-collapse:collapse}
-th{position:sticky;top:0;background:#f4f4fb;z-index:1;text-align:left;padding:.5em;color:var(--muted);font-size:.9em}
-td{padding:.45em .5em;border-bottom:1px solid #eee;white-space:nowrap}
-td.n{white-space:normal;font-weight:600}
-tr.win td{background:#fff3c4}
-tr.away td{color:#9a9aae;text-decoration:line-through}
-tr.away .badge{text-decoration:none}
-tr.fresh td{animation:fresh 2.5s ease 3}
-@keyframes fresh{50%{background:#c7f9d4}}
-.badge{display:inline-block;border-radius:999px;padding:.1em .6em;font-size:.8em;font-weight:700;color:#5a3d00;background:var(--gold);margin:.1em}
-.badge.first{background:var(--red);color:#fff}
-.badge.away{background:#8c8ca1;color:#fff}
-.welcome{position:absolute;left:0;right:0;top:0;z-index:3;background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff;font-size:1.5em;font-weight:800;padding:.6em 1em;border-radius:.6em;transform:translateY(-120%);transition:transform .4s}
-.welcome.show{transform:none}
-.welcome small{display:block;font-size:.6em;font-weight:600;opacity:.9}
-.row{display:flex;gap:.5em;align-items:end}
-.row label{flex:1;font-weight:600;font-size:.9em}
-input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0;border-radius:.5em;background:#fff;margin-top:.25em}
-.add{width:100%;justify-content:center;background:var(--blue);margin:.6em 0}
-.prizes{max-height:18vh;overflow:auto}
-.controls{display:flex;justify-content:center;align-items:center;gap:1em;padding-bottom:1vh}
-#spin{white-space:nowrap;font-size:2.1em;font-weight:900;padding:.35em 1.6em;border-radius:999px;background:linear-gradient(#ff6b4a,#e0261b);border:3px solid #ffd36b;box-shadow:0 0 2.5vh rgba(255,120,60,.8)}
-.ghost{white-space:nowrap;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.45);font-size:1.15em}
-.check{display:flex;align-items:center;gap:.5em;margin:.7em 0;font-weight:400}
-.check input{width:auto;margin:0}
-#status{width:100%;justify-content:center;font-size:1.6em;font-weight:800;padding:.5em;background:linear-gradient(#22a447,#147a31);border-radius:.8em;cursor:default}
-.overlay{position:fixed;inset:0;background:rgba(10,5,40,.75);display:none;align-items:center;justify-content:center;z-index:10}
-.overlay.show{display:flex}
-.pop{background:linear-gradient(#fff,#fff6dc);border:.5vh solid var(--gold);border-radius:1.2em;padding:4vh 4vw;text-align:center;min-width:40vw;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
-@keyframes pop{from{transform:scale(.3);opacity:0}}
-.pop .prize{color:#b45309;font-weight:800;font-size:1.6em}
-.pop .who{font-size:3.6em;font-weight:900;margin:.2em 0;color:#7c1d1d}
-.pop .id{font-size:1.6em;color:var(--muted);font-weight:700}
-.pop .btns{display:flex;gap:1em;justify-content:center;margin-top:3vh}
-.pop .btns button{font-size:1.3em;padding:.5em 1.5em}
-.next{background:var(--blue)}
-.skip{background:#6b6a86}
-.confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:11;animation:fall linear forwards;pointer-events:none}
-@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-.modal input{font-size:1.2em}
 [hidden]{display:none!important}
-.testbox{background:#fef3c7;border-radius:.6em;padding:.6em;margin-top:.6em;display:flex;flex-wrap:wrap;gap:.5em;align-items:center}
-.rule{color:var(--muted);margin:.6em 0;font-size:.9em}
-.trophy{font-size:2.4em;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
-.brand{display:flex;flex-direction:column;line-height:1}
-.brand h1{font-size:1.5em!important}
-.ribbon{font-size:2.3em;font-weight:900;font-style:italic;color:#ffd24a;text-shadow:0 3px 0 #b45309,0 6px 14px rgba(0,0,0,.45);background:linear-gradient(90deg,transparent,#e11d74 15%,#e11d74 85%,transparent);padding:0 .6em;transform:skew(-6deg)}
-.wifi{background:#fff4d6;border-radius:.7em;padding:.5em .8em;margin-bottom:.5em;font-size:1.1em;line-height:1.6}
-.wifi span{display:inline-block;min-width:6.5em;font-weight:700}
-.wifi b{color:#4338ca}
-.qrrow{flex:1;display:flex;gap:.8em;min-height:0;margin:.5em 0}
-.qrcol{flex:1.3;display:flex;flex-direction:column;min-height:0}
-.tabs{display:flex;gap:.3em}
-.tabs button{flex:1;justify-content:center;background:#e9e7f7;color:#333;padding:.35em;font-size:.85em}
-.tabs button.on{background:#4f46e5;color:#fff}
-.qr img{height:100%;max-height:30vh;background:#fff;border-radius:.6em;padding:.4em}
-.qr svg{max-height:30vh!important}
-.regside{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.5em;text-align:center}
-.regpill{background:linear-gradient(#22c55e,#15803d);color:#fff;border-radius:.8em;padding:.5em;font-weight:600;line-height:1.2}
-.regpill b{font-size:1.4em}
-.regpill.closed{background:linear-gradient(#9ca3af,#4b5563)}
-.cd-label{font-weight:700}
-.cd{justify-content:center;font-size:2em;font-weight:900;font-variant-numeric:tabular-nums;background:#1e1b4b;border-radius:.4em;padding:.15em}
-.regbtn{justify-content:center;background:linear-gradient(#ef4444,#b91c1c);font-weight:700}
-.regbtn.open{background:linear-gradient(#22c55e,#15803d)}
-.test{background:#d97706}
-@media (max-width:1000px){body{overflow:auto}.app{height:auto}.main,.bottom{grid-template-columns:1fr}.wheelwrap{max-height:50vh}}
+/* The stage is laid out at 1600x900 and scaled to fit the screen (laptop or TV). */
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;margin:-450px 0 0 -800px;display:flex;flex-direction:column;padding:14px 22px 18px}
+.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:14px}
+.trophy{filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));transform:rotate(-8deg)}
+.title-top{font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:26px;letter-spacing:.5px;text-shadow:0 3px 0 #1b1054,0 6px 14px rgba(0,0,0,.5);line-height:1.05}
+.ribbon-wrap{display:inline-flex;align-items:center;margin-top:2px}
+.ribbon{position:relative;background:linear-gradient(180deg,#ff3d8b,#c81363);padding:4px 28px 6px 24px;border-radius:6px;box-shadow:0 5px 0 #7b073b,0 10px 20px rgba(0,0,0,.45);transform:skewX(-8deg);border:1.5px solid #ff8ec0}
+.ribbon span{font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:32px;line-height:1;background:linear-gradient(180deg,#fff9c4,#ffd53d 48%,#ff9800);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #661700);display:inline-block;transform:skewX(8deg)}
+.header-gift{margin-left:16px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));transform:rotate(8deg)}
+.top-actions{display:flex;gap:10px}
+.btn-top{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;font-size:13.5px;font-weight:700;color:#fff;border:1.5px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.4);transition:transform .15s,filter .15s}
+.btn-top:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.g-green{background:linear-gradient(180deg,#27d980,#0d9c53);border-color:#7cffb7}
+.g-blue{background:linear-gradient(180deg,#2998ff,#1454d6);border-color:#7cc4ff}
+.g-navy{background:linear-gradient(180deg,#4b55b8,#2d3282);border-color:#8c96ff}
+.g-violet{background:linear-gradient(180deg,#5d46b8,#382585);border-color:#a68eff}
+.main-grid{display:grid;grid-template-columns:360px 1fr 430px;gap:18px;flex:1;min-height:0}
+.col{display:flex;flex-direction:column;gap:14px;min-height:0}
+.card{background:#f6f8ff;border-radius:18px;border:2.5px solid #96d4ff;box-shadow:0 0 22px rgba(72,187,255,.45),0 12px 28px rgba(8,4,36,.65);overflow:hidden;display:flex;flex-direction:column;color:#192242;min-height:0}
+.card-head{padding:10px 16px;display:flex;align-items:center;justify-content:space-between;color:#fff;font-weight:800;font-size:16.5px;text-shadow:0 2px 4px rgba(0,0,0,.3);position:relative;flex-shrink:0}
+.card-head::after{content:"";position:absolute;inset:0 0 55% 0;background:linear-gradient(180deg,rgba(255,255,255,.22),transparent);pointer-events:none}
+.card-head .t{display:flex;align-items:center;gap:9px}
+.h-blue{background:linear-gradient(90deg,#1d56e8,#4b38f5)}
+.h-purple{background:linear-gradient(90deg,#5821d6,#9b26ea)}
+.total-pill{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);padding:3px 12px;border-radius:20px;font-size:13px;font-weight:700}
+/* Scan to register */
+.scan-body{padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.wifi-box{background:#fff;border:1.5px solid #dce5ff;border-radius:12px;padding:8px 13px;display:flex;flex-direction:column;gap:5px;box-shadow:0 3px 10px rgba(34,59,138,.06)}
+.wifi-row{display:flex;align-items:center;gap:9px;font-size:13.5px}
+.wifi-label{font-weight:700;color:#2c385e;min-width:82px}
+.wifi-val{font-weight:800;color:#1f47c7;font-size:15px}
+.scan-ins{display:flex;align-items:center;gap:10px;font-size:12px;line-height:1.38;color:#344166;font-weight:600}
+.qr-row{display:flex;align-items:center;gap:12px}
+.qr-col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.tabs{display:flex;gap:4px;width:100%}
+.tabs button{flex:1;padding:3px 0;border-radius:6px;font-size:11px;font-weight:700;background:#e3e9ff;color:#2c385e}
+.tabs button.on{background:#2563eb;color:#fff}
+.qr-frame{position:relative;width:162px;height:162px;background:#fff;padding:8px;border-radius:12px;box-shadow:0 4px 14px rgba(25,49,128,.12)}
+.qr-frame svg,.qr-frame img{width:100%;height:100%;display:block}
+.qc{position:absolute;width:22px;height:22px;border:0 solid #2196f3}
+.qc.tl{top:-3px;left:-3px;border-width:4px 0 0 4px;border-top-left-radius:8px}
+.qc.tr{top:-3px;right:-3px;border-width:4px 4px 0 0;border-top-right-radius:8px}
+.qc.bl{bottom:-3px;left:-3px;border-width:0 0 4px 4px;border-bottom-left-radius:8px}
+.qc.br{bottom:-3px;right:-3px;border-width:0 4px 4px 0;border-bottom-right-radius:8px}
+.reg-ctl{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px}
+.badge-open{width:100%;background:linear-gradient(180deg,#32d769,#18a849);color:#fff;border-radius:22px;padding:6px 10px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:800;font-size:12.5px;line-height:1.1;box-shadow:0 3px 8px rgba(24,168,73,.35)}
+.badge-open.closed{background:linear-gradient(180deg,#7582a3,#525d7a);box-shadow:none}
+.timer-label{font-size:11px;font-weight:700;color:#3d4b73}
+.timer-box{width:100%;background:linear-gradient(180deg,#273b8c,#17235c);color:#fff;font-family:Montserrat,sans-serif;font-weight:800;font-size:24px;padding:5px 0;border-radius:8px;letter-spacing:1px;box-shadow:inset 0 2px 4px rgba(0,0,0,.4)}
+.btn-reg{width:100%;background:linear-gradient(180deg,#ff4b4b,#c91818);border-radius:9px;padding:7px 8px;color:#fff;font-weight:700;font-size:12px;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 3px 8px rgba(201,24,24,.35)}
+.btn-reg.open{background:linear-gradient(180deg,#32d769,#18a849)}
+.btn-reg i{width:11px;height:11px;background:#fff;border-radius:2px;flex-shrink:0}
+.url-bar{border-top:1px solid #e1e8fa;padding-top:7px;text-align:center;font-size:13px;font-weight:700;color:#1f2b4d}
+/* Tables */
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{position:sticky;top:0;z-index:1;background:#edf2ff;color:#2f3c63;font-weight:800;text-align:left;padding:8px 9px;border-bottom:1.5px solid #dbe4ff}
+.tbl td{padding:8px 9px;border-bottom:1px solid #e8eeff;color:#1d2747;font-weight:600;vertical-align:middle}
+.scroll{flex:1;overflow:auto;min-height:0}
+#prizeForm{display:flex;gap:6px;padding:8px 10px 0;align-items:end}
+#prizeForm label{flex:1;font-size:11px;font-weight:700;color:#2f3c63}
+#prizeForm input,#prizeForm select{width:100%;margin-top:2px;padding:5px 7px;font:inherit;font-size:12.5px;border:1.5px solid #cbd7f7;border-radius:7px;background:#fff}
+.add{margin:6px 10px 6px;padding:6px;border-radius:9px;background:linear-gradient(180deg,#2998ff,#1454d6);color:#fff;font-weight:800;font-size:13px}
+tr.nextrow td{background:#e0f2fe}
+.mini{padding:1px 6px;border-radius:5px;background:#e3e9ff;color:#2c385e;font-size:12px;margin-left:2px}
+.winner-cell{font-size:11.5px;line-height:1.25;font-weight:700}
+/* Staff list */
+.list-wrap{position:relative;flex:1;min-height:0;display:flex;overflow:hidden}
+.list{flex:1;overflow:hidden}
+.list:hover{overflow-y:auto}
+#rows td{font-size:13px}
+#rows td.sid{font-weight:800}
+#rows tr:nth-child(even) td{background:#fbfcff}
+#rows tr.win td{background:#fff5d6}
+#rows tr.away td{color:#8c96b3;text-decoration:line-through}
+#rows tr.away td:last-child{text-decoration:none}
+#rows tr.fresh td{animation:fresh 2.5s ease 3}
+@keyframes fresh{50%{background:#c7f9d4}}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:14px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.12);background:linear-gradient(180deg,#ffe066,#f59f00);color:#3d2600;border:1px solid #ffd43b;margin:1px}
+.badge.first{background:linear-gradient(180deg,#ff6b6b,#d6336c);color:#fff;border-color:#ffa8a8}
+.badge.away{background:#9aa5be;color:#fff;border-color:#9aa5be;padding:3px 14px}
+.welcome{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff;font-size:20px;font-weight:800;padding:10px 14px;border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.25);transform:translateY(-130%);transition:transform .4s}
+.welcome.show{transform:none}
+.welcome small{display:block;font-size:12px;font-weight:600;opacity:.9}
+/* Lucky draw card */
+.draw-body{padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px}
+.sel-row{display:flex;align-items:center;gap:12px}
+.sel-row b{font-size:14px}
+.sel{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #cbd7f7;border-radius:10px;padding:6px 12px}
+.sel select{border:0;background:transparent;font:inherit;font-size:14px;font-weight:800;color:#192242;width:100%;outline:none}
+.rule{font-size:12.5px;color:#647196;font-weight:600}
+#status{padding:9px;border-radius:12px;background:linear-gradient(180deg,#27d980,#0d9c53);color:#fff;font-family:Montserrat,sans-serif;font-weight:900;font-size:20px;cursor:default;opacity:1}
+/* Wheel */
+.center{display:flex;flex-direction:column;align-items:center;justify-content:space-between;position:relative}
+.now{font-family:Montserrat,sans-serif;font-weight:800;font-size:22px;text-shadow:0 3px 8px rgba(0,0,0,.5);text-align:center}
+.now b{color:#ffd53d}
+.wheel-asm{position:relative;width:470px;height:540px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rim{position:relative;width:440px;height:440px;border-radius:50%;background:linear-gradient(145deg,#ffe787,#f59e0b 45%,#b45309 80%,#fde047);padding:18px;box-shadow:0 0 45px rgba(255,200,55,.65),0 18px 36px rgba(8,3,33,.85),inset 0 2px 6px rgba(255,255,255,.8);display:flex;align-items:center;justify-content:center;z-index:3}
+.bezel{width:100%;height:100%;border-radius:50%;background:#2c105e;padding:5px;box-shadow:inset 0 4px 12px rgba(0,0,0,.75)}
+#wheel{width:100%;height:100%;display:block;border-radius:50%}
+.leds{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.leds i{position:absolute;width:10px;height:10px;border-radius:50%;background:#fffbe6;box-shadow:0 0 8px #fff,0 0 14px #ffd700;transform:translate(-50%,-50%);animation:blink 1.2s infinite alternate}
+.leds i:nth-child(odd){animation-delay:.6s}
+@keyframes blink{from{opacity:.45;transform:translate(-50%,-50%) scale(.85)}to{opacity:1;transform:translate(-50%,-50%) scale(1.1)}}
+.pointer{position:absolute;top:-14px;left:50%;transform:translateX(-50%);z-index:15;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+.hub{position:absolute;width:126px;height:126px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe680,#f59e0b 55%,#92400e);padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 2px 4px rgba(255,255,255,.85);z-index:10}
+.hub-in{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#5c162e,#2b0714);border:2px solid #ffd54f;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.hub-text{font-family:Montserrat,sans-serif;font-weight:900;font-size:16px;line-height:1.05;color:#fff3b0;text-shadow:0 2px 4px rgba(0,0,0,.8)}
+.hub-stars{color:#ffd54f;font-size:11px;letter-spacing:2px;margin-top:2px}
+.again{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Montserrat,sans-serif;font-size:44px;font-weight:900;text-shadow:0 0 18px #ff3d7f,0 4px 8px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;z-index:20}
+.again.show{opacity:1}
+.pedestal{margin-top:-22px;display:flex;flex-direction:column;align-items:center;z-index:2}
+.neck{width:150px;height:26px;background:linear-gradient(90deg,#78350f,#fbbf24 30%,#fef08a 50%,#f59e0b 75%,#78350f);clip-path:polygon(15% 0,85% 0,100% 100%,0 100%)}
+.disc{width:290px;height:32px;border-radius:50%;background:linear-gradient(180deg,#9333ea,#4c1d95 65%,#2e1065);border:3px solid #facc15;box-shadow:0 8px 20px rgba(0,0,0,.75),0 0 20px rgba(250,204,21,.5);margin-top:-6px}
+.stage-gift{position:absolute;bottom:4px;z-index:5;filter:drop-shadow(0 8px 12px rgba(0,0,0,.6))}
+.gift-left{left:0}.gift-right{right:0}
+.ctl-bar{display:flex;align-items:center;justify-content:center;gap:14px}
+.btn-side{display:inline-flex;align-items:center;gap:8px;height:54px;padding:0 22px;border-radius:28px;font-family:Montserrat,sans-serif;font-weight:800;font-size:16px;color:#fff;border:2px solid rgba(255,255,255,.55);box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 2px 3px rgba(255,255,255,.45)}
+.b-shuffle{background:linear-gradient(180deg,#5c7cfa,#364fc7)}
+.b-reset{background:linear-gradient(180deg,#5d688a,#343c54)}
+#spin{display:inline-flex;align-items:center;gap:12px;height:66px;padding:0 46px;border-radius:34px;background:linear-gradient(180deg,#ff6b4a,#e01e1e 55%,#a80d0d);border:3px solid #ffe066;color:#fff;font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:30px;text-shadow:0 2px 4px rgba(0,0,0,.45);box-shadow:0 0 24px rgba(255,196,0,.65),0 8px 0 #7a0909,0 14px 24px rgba(0,0,0,.6),inset 0 3px 6px rgba(255,255,255,.55)}
+#spin:active{transform:translateY(4px)}
+/* Modals */
+.overlay{position:fixed;inset:0;background:rgba(11,4,38,.78);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;z-index:100}
+.overlay.show{display:flex}
+.pop{background:linear-gradient(180deg,#fffdf5,#fff3c4);border:4px solid #fbbf24;border-radius:24px;padding:4vh 4vw;text-align:center;color:#1e1b4b;box-shadow:0 0 50px rgba(251,191,36,.75);animation:pop .4s cubic-bezier(.175,.885,.32,1.275);min-width:min(40vw,640px);font-size:clamp(14px,1.1vw,24px)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.pop h2{font-family:Montserrat,sans-serif;font-size:1.5em;font-weight:900;color:#d97706;text-transform:uppercase;margin-bottom:.3em}
+.pop .prize{font-weight:800;font-size:1.5em;color:#b45309}
+.pop .who{font-family:Montserrat,sans-serif;font-size:3.2em;font-weight:900;color:#1e1b4b;margin:.15em 0}
+.pop .id{font-size:1.4em;font-weight:800;color:#4f46e5}
+.btns{display:flex;gap:.8em;justify-content:center;margin-top:1.3em;flex-wrap:wrap}
+.btns button{padding:.6em 1.6em;border-radius:12px;font-weight:800;font-size:1em;color:#fff}
+.next{background:linear-gradient(180deg,#22c55e,#15803d)}
+.skip{background:linear-gradient(180deg,#7582a3,#525d7a)}
+.test{background:linear-gradient(180deg,#f59e0b,#b45309)}
+.danger{background:linear-gradient(180deg,#ff4b4b,#c91818)}
+.confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.form{text-align:left;font-size:15px;width:min(640px,92vw)}
+.form h2{text-transform:none;color:#1e1b4b}
+.form label{display:block;font-weight:700;margin-top:.8em}
+.form input[type=text],.form input:not([type]),.form input[type=file]{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
+.form .two{display:flex;gap:.8em}.form .two label{flex:1}
+.check{display:flex!important;align-items:center;gap:.5em}
+.testbox{background:#fef3c7;border-radius:10px;padding:.7em;margin-top:.9em;display:flex;flex-wrap:wrap;gap:.5em;align-items:center}
+.testbox button,.form .bgbtn{padding:.45em .9em;border-radius:9px;color:#fff;font-weight:700}
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <span class="trophy">🏆</span><div class="brand"><h1 id="title">ASW Event</h1><span class="ribbon">Lucky Draw</span></div><span class="trophy">🎁</span>
-    <div class="tools">
-      <button onclick="location.href='/export'">⬇ Export Excel</button>
-      <button onclick="load(true)">⟳ Refresh</button>
-      <button onclick="shuffle()">⇄ Shuffle</button>
-      <button onclick="fullscreen()">⛶ Fullscreen</button>
-      <button onclick="openSettings()">⚙ Settings</button>
+<div class="deco" id="deco"></div>
+<div id="stage">
+  <header class="top-bar">
+    <div class="brand">
+      <svg class="trophy" width="64" height="64" viewBox="0 0 64 64" fill="none"><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFF59D"/><stop offset="50%" stop-color="#FBC02D"/><stop offset="100%" stop-color="#E65100"/></linearGradient></defs><path d="M16 14H10C8.9 14 8 14.9 8 16V22C8 27.5 12.5 32 18 32H19" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/><path d="M48 14H54C55.1 14 56 14.9 56 16V22C56 27.5 51.5 32 46 32H45" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/><path d="M16 10H48V26C48 34.8 40.8 42 32 42C23.2 42 16 34.8 16 26V10Z" fill="url(#gold)"/><rect x="28" y="41" width="8" height="9" fill="#F57F17"/><rect x="20" y="50" width="24" height="6" rx="3" fill="url(#gold)"/><polygon points="32,16 34.2,21.5 40,22 35.6,25.8 37,31.5 32,28.4 27,31.5 28.4,25.8 24,22 29.8,21.5" fill="#FFFDE7"/></svg>
+      <div>
+        <div class="title-top" id="title">ASW Event</div>
+        <div class="ribbon-wrap"><div class="ribbon"><span>Lucky Draw</span></div>
+          <svg class="header-gift" width="46" height="46" viewBox="0 0 48 48" fill="none"><rect x="6" y="18" width="36" height="24" rx="4" fill="#EC4899"/><rect x="4" y="13" width="40" height="7" rx="3" fill="#F472B6"/><rect x="21" y="13" width="6" height="29" fill="#FACC15"/><path d="M24 13C24 13 15 5 12 9C9 13 18 13 24 13Z" fill="#FACC15"/><path d="M24 13C24 13 33 5 36 9C39 13 30 13 24 13Z" fill="#FDE047"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn-top g-green" onclick="shuffle()">⇄ Shuffle</button>
+      <button class="btn-top g-blue" onclick="load(true)">⟳ Refresh</button>
+      <button class="btn-top g-navy" onclick="location.href='/export'">⬇ Export Excel</button>
+      <button class="btn-top g-navy" onclick="fullscreen()">⛶ Fullscreen</button>
+      <button class="btn-top g-violet" onclick="openSettings()">⚙ Settings</button>
     </div>
   </header>
 
-  <div class="main">
-    <section class="card">
-      <h2>📱 Scan to Register</h2>
-      <div class="wifi" id="wifiBox">
-        <div>📶 <span>Wi-Fi SSID:</span> <b id="ssid"></b></div>
-        <div>🔒 <span>Password:</span> <b id="pass"></b></div>
-      </div>
-      <div class="note" id="howto">Connect your phone to the <b>same Wi-Fi</b> as this computer, then open the camera and scan the QR code to register.</div>
-      <div class="qrrow">
-        <div class="qrcol">
-          <div class="tabs" id="qrTabs"><button class="on" onclick="qrTab(0)">① Join Wi-Fi</button><button onclick="qrTab(1)">② Register</button></div>
-          <div class="qr" id="qrReg">{QR}</div>
-          <div class="qr" id="qrWifi" hidden><img id="wifiImg" alt="Wi-Fi QR code"></div>
+  <main class="main-grid">
+    <section class="col">
+      <div class="card">
+        <div class="card-head h-blue"><div class="t">▣ Scan to Register</div></div>
+        <div class="scan-body">
+          <div class="wifi-box">
+            <div class="wifi-row">📶 <span class="wifi-label">Wi-Fi SSID:</span><span class="wifi-val" id="ssid"></span></div>
+            <div class="wifi-row">🔒 <span class="wifi-label">Password:</span><span class="wifi-val" id="pass"></span></div>
+          </div>
+          <div class="scan-ins"><span style="font-size:22px">📱</span><span>Connect your phone to the above Wi-Fi, then open the camera and scan the QR code to register.</span></div>
+          <div class="qr-row">
+            <div class="qr-col">
+              <div class="tabs" id="qrTabs"><button class="on" onclick="qrTab(0)">① Wi-Fi</button><button onclick="qrTab(1)">② Register</button></div>
+              <div class="qr-frame"><i class="qc tl"></i><i class="qc tr"></i><i class="qc bl"></i><i class="qc br"></i>
+                <div id="qrReg" style="height:100%">{QR}</div>
+                <img id="qrWifi" hidden alt="Wi-Fi QR code">
+              </div>
+            </div>
+            <div class="reg-ctl">
+              <div class="badge-open" id="regPill"></div>
+              <div class="timer-label">⏱ Auto Close In</div>
+              <button class="timer-box" id="countdown" onclick="setTimer()" title="Set the auto-close timer">--:--</button>
+              <button class="btn-reg" id="regBtn" onclick="toggleReg()"></button>
+            </div>
+          </div>
+          <div class="url-bar">{URL}</div>
         </div>
-        <div class="regside">
-          <div class="regpill" id="regPill">✔ Registration<br><b>OPEN</b></div>
-          <div class="cd-label">⏱ Auto Close In</div>
-          <button class="cd" id="countdown" onclick="setTimer()" title="Set the auto-close timer">--:--</button>
-          <button class="regbtn" id="regBtn" onclick="toggleReg()">■ Close Registration</button>
-        </div>
       </div>
-      <div class="url">{URL}</div>
+      <div class="card" style="flex:1">
+        <div class="card-head h-blue"><div class="t">🎁 Prizes</div></div>
+        <form id="prizeForm">
+          <label>Prize<input name="name" required maxlength="60" placeholder="First Prize"></label>
+          <label>Value<input name="value" maxlength="60" placeholder="iPhone 16"></label>
+          <label style="flex:.45">Qty<input name="qty" type="number" min="1" value="1" required></label>
+          <label style="flex:.45" title="Spin again automatically before stopping">Spins<select name="spins"><option>1</option><option>2</option><option>3</option></select></label>
+        </form>
+        <button class="add" form="prizeForm">＋ Add Prize</button>
+        <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Spins</th><th>Winner</th><th></th></tr></thead><tbody id="prizeRows"></tbody></table></div>
+      </div>
     </section>
 
-    <section class="wheelbox">
+    <section class="center">
       <div class="now" id="now"></div>
-      <div class="wheelwrap">
-        <div class="pointer"></div>
-        <svg id="wheel" viewBox="-110 -110 220 220"></svg>
-        <div class="again" id="again">🔁 One more spin!</div>
-        <div class="hub"><span>🎁</span><span>LUCKY<br>DRAW</span><span>★★★</span></div>
+      <div class="wheel-asm">
+        <svg class="pointer" width="46" height="52" viewBox="0 0 46 52" fill="none"><path d="M23 50L5 14C2.5 8 7 2 14 2H32C39 2 43.5 8 41 14L23 50Z" fill="#E11D48" stroke="#FDE047" stroke-width="3"/><circle cx="23" cy="14" r="5" fill="#FFFBEB"/></svg>
+        <div class="rim">
+          <div class="leds" id="leds"></div>
+          <div class="bezel"><svg id="wheel" viewBox="-100 -100 200 200"></svg></div>
+          <div class="hub"><div class="hub-in"><svg width="26" height="18" viewBox="0 0 28 20"><path d="M3 17L1 5L8 10L14 2L20 10L27 5L25 17H3Z" fill="#FACC15" stroke="#FEF08A" stroke-width="1.2"/></svg><div class="hub-text">LUCKY<br>DRAW</div><div class="hub-stars">★★★</div></div></div>
+          <div class="again" id="again">🔁 One more spin!</div>
+        </div>
+        <div class="pedestal"><div class="neck"></div><div class="disc"></div></div>
+        <svg class="stage-gift gift-left" width="84" height="78" viewBox="0 0 80 75" fill="none"><rect x="8" y="28" width="46" height="38" rx="4" fill="#9333EA"/><rect x="5" y="21" width="52" height="9" rx="3" fill="#A855F7"/><rect x="27" y="21" width="8" height="45" fill="#FACC15"/><path d="M31 21C31 21 19 10 15 15C11 20 23 21 31 21Z" fill="#FACC15"/><path d="M31 21C31 21 43 10 47 15C51 20 39 21 31 21Z" fill="#FDE047"/><rect x="44" y="42" width="30" height="26" rx="3" fill="#EC4899"/><rect x="42" y="37" width="34" height="6" rx="2" fill="#F472B6"/><rect x="56" y="37" width="6" height="31" fill="#FDE047"/></svg>
+        <svg class="stage-gift gift-right" width="84" height="78" viewBox="0 0 80 75" fill="none"><rect x="24" y="24" width="48" height="42" rx="4" fill="#A855F7"/><rect x="21" y="17" width="54" height="9" rx="3" fill="#C084FC"/><rect x="44" y="17" width="8" height="49" fill="#F43F5E"/><path d="M48 17C48 17 36 6 32 11C28 16 40 17 48 17Z" fill="#FB7185"/><path d="M48 17C48 17 60 6 64 11C68 16 56 17 48 17Z" fill="#F43F5E"/><rect x="6" y="44" width="28" height="24" rx="3" fill="#EC4899"/><rect x="4" y="39" width="32" height="6" rx="2" fill="#F472B6"/><rect x="17" y="39" width="6" height="29" fill="#FACC15"/></svg>
+      </div>
+      <div class="ctl-bar">
+        <button class="btn-side b-shuffle" onclick="shuffle()">⇄ Shuffle</button>
+        <button id="spin" onclick="spin()">▶ Spin</button>
+        <button class="btn-side b-reset" onclick="resetDraw()">⟲ Reset</button>
       </div>
     </section>
 
-    <section class="card">
-      <h2>👥 Registered Staff <span class="total">Total: <b id="count">0</b></span></h2>
-      <div style="position:relative;flex:1;display:flex;min-height:0;overflow:hidden;border-radius:.6em">
-      <div class="welcome" id="welcome"></div>
-      <div class="list" id="list">
-        <table><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th><th>Prize</th></tr></thead><tbody id="rows"></tbody></table>
-      </div></div>
+    <section class="col">
+      <div class="card" style="flex:1">
+        <div class="card-head h-blue"><div class="t">👥 Registered Staff</div><span class="total-pill">Total: <b id="count">0</b></span></div>
+        <div class="list-wrap">
+          <div class="welcome" id="welcome"></div>
+          <div class="list" id="list"><table class="tbl"><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th><th>Prize</th></tr></thead><tbody id="rows"></tbody></table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head h-purple"><div class="t">◎ Lucky Draw</div></div>
+        <div class="draw-body">
+          <div class="sel-row"><b>Prize:</b><div class="sel">🏆<select id="prize" onchange="showNow()"></select></div></div>
+          <div class="rule">Each person can win only once. Practice spin? Use <b>Skip (test)</b> — nothing is recorded.</div>
+          <button id="status" disabled>✔ Ready</button>
+        </div>
+      </div>
     </section>
-  </div>
-
-  <div class="bottom">
-    <section class="card">
-      <h2>🎁 Prizes</h2>
-      <form class="row" id="prizeForm">
-        <label>Prize Name<input name="name" required maxlength="60" placeholder="e.g. First Prize"></label>
-        <label>Value<input name="value" maxlength="60" placeholder="e.g. iPhone 16"></label>
-        <label style="flex:.5">Qty<input name="qty" type="number" min="1" value="1" required></label>
-        <label style="flex:.5" title="Spin again automatically before stopping">Spins<select name="spins"><option>1</option><option>2</option><option>3</option></select></label>
-      </form>
-      <button class="add" form="prizeForm">＋ Add Prize</button>
-      <div class="prizes"><table><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Spins</th><th>Winner</th><th></th></tr></thead><tbody id="prizeRows"></tbody></table></div>
-    </section>
-
-    <section class="controls">
-      <button class="ghost" onclick="shuffle()">⇄ Shuffle</button>
-      <button id="spin" onclick="spin()">▶ Spin</button>
-      <button class="ghost" onclick="resetDraw()">⟲ Reset</button>
-    </section>
-
-    <section class="card">
-      <h2>🎯 Lucky Draw Settings</h2>
-      <label style="font-weight:600">Select Prize<select id="prize" onchange="showNow()"></select></label>
-      <p class="rule">Each person can win only once. Use <b>Skip (test)</b> after a practice spin: nothing is recorded.</p>
-      <button id="status" disabled>✔ Ready</button>
-    </section>
-  </div>
+  </main>
 </div>
 
 <div class="overlay" id="result">
   <div class="pop">
-    <div style="font-size:2em">🎉 Congratulations! 🎉</div>
+    <h2>🎉 Congratulations! 🎉</h2>
     <div class="prize" id="rPrize"></div>
     <div class="who" id="rName"></div>
     <div class="id" id="rId"></div>
-    <div class="btns"><button class="next" onclick="closeResult()">Next ▶</button><button class="skip" id="skipBtn">Skip (absent)</button><button class="skip test" id="testBtn" title="Test spin only: nothing is recorded">Skip (test)</button></div>
+    <div class="btns"><button class="next" onclick="closeResult()">Confirm Winner ▶</button><button class="skip" id="skipBtn">Skip (absent)</button><button class="test" id="testBtn" title="Practice spin: nothing is recorded">Skip (test)</button></div>
   </div>
 </div>
 
-<div class="overlay modal" id="settings">
-  <form class="pop" id="settingsForm" style="text-align:left">
-    <h2 style="margin-top:0">⚙ Settings</h2>
-    <label style="font-weight:600">Event title<input id="titleInput" maxlength="80"></label>
-    <div class="row" style="margin-top:.8em"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
+<div class="overlay" id="settings">
+  <form class="pop form" id="settingsForm">
+    <h2>⚙ Settings</h2>
+    <label>Event title<input id="titleInput" maxlength="80"></label>
+    <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
     <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
       <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
-      <button type="button" class="regbtn" onclick="testStaff('remove')">Remove test staff</button></div>
-    <label style="font-weight:600;display:block;margin-top:1em">Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
-    <button type="button" class="skip" style="margin-top:.6em" onclick="setBg(null)">Use default background</button>
+      <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
+    <label>Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
+    <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
   </form>
 </div>
@@ -226,7 +301,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 let state = {people: [], prizes: []}, lastJson = '', known = null, order = null, spinning = false, angle = 0;
 
 // Wheel slices show staff names; the winner (picked by the server) is placed on one slice.
-const COLORS = ['#ff3d7f','#ff5a36','#ff9f1c','#e6b800','#2bb673','#18a0d6','#3a6ff7','#7b4dff','#c03fe0','#0f9d8a','#e0457b','#5b6ee1'];
+const COLORS = ['#9333EA','#EC4899','#EF4444','#F97316','#EAB308','#65A30D','#10B981','#06B6D4','#0284C7','#2563EB','#4F46E5','#7C3AED'];
 let slices = [];
 function sample(n, must) {
   const pool = state.people.filter(p => !p.absent).map(p => p.name);
@@ -238,19 +313,15 @@ function sample(n, must) {
 }
 function drawWheel(names) {
   slices = names;
-  const n = slices.length, r = 100, svg = ['<circle r="108" fill="#f5b400"/><circle r="103" fill="#7a1010"/>'];
+  const n = slices.length, r = 100, svg = [];
   slices.forEach((name, i) => {
     const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
     const p = a => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
-    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${COLORS[i % COLORS.length]}" stroke="#fff" stroke-width="1"/>`);
+    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${COLORS[i % COLORS.length]}" stroke="rgba(255,255,255,.85)" stroke-width="1.2"/>`);
     const deg = ((a0 + a1) / 2) * 180 / Math.PI;
     const label = name.length > 16 ? name.slice(0, 15) + '…' : name;
-    svg.push(`<g transform="rotate(${deg.toFixed(1)})"><text x="64" y="0" font-size="7.5" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central" stroke="rgba(0,0,0,.35)" stroke-width=".5" paint-order="stroke">${esc(label)}</text></g>`);
+    svg.push(`<g transform="rotate(${deg.toFixed(1)})"><text x="62" y="0" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" fill="#fff" text-anchor="middle" dominant-baseline="central" stroke="rgba(0,0,0,.35)" stroke-width=".5" paint-order="stroke">${esc(label)}</text></g>`);
   });
-  for (let i = 0; i < 24; i++) {
-    const a = i / 24 * 2 * Math.PI;
-    svg.push(`<circle cx="${(105.5 * Math.cos(a)).toFixed(1)}" cy="${(105.5 * Math.sin(a)).toFixed(1)}" r="2" fill="#fff6c2"/>`);
-  }
   $('wheel').innerHTML = svg.join('');
 }
 const nextPrize = () => state.prizes.find(p => p.winners.length < p.qty);
@@ -285,7 +356,7 @@ function renderList(fresh) {
   const row = (p, i) => {
     const badges = p.prizes.map(z => `<span class="badge ${z === firstPrize ? 'first' : ''}">🏆 ${esc(z)}</span>`).join('') + (p.absent ? '<span class="badge away">Absent</span>' : '');
     const cls = [p.absent ? 'away' : p.prizes.length ? 'win' : '', fresh.has(p.id) ? 'fresh' : ''].join(' ');
-    return `<tr class="${cls}"><td>${i + 1}</td><td>${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td>${badges}</td></tr>`;
+    return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td>${badges}</td></tr>`;
   };
   const html = people.map(row).join('');
   $('count').textContent = state.people.length;
@@ -300,7 +371,7 @@ function renderPrizes() {
   $('prizeRows').innerHTML = state.prizes.map((p, i) => {
     const done = p.winners.length >= p.qty, isNext = next && p.name === next.name;
     const del = p.winners.length ? '' : `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
-    return `<tr class="${isNext ? 'nextrow' : ''}"><td>${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td class="n">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
+    return `<tr class="${isNext ? 'nextrow' : ''}"><td>${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
       `<td style="white-space:nowrap"><button class="mini" title="Move up" onclick="prizeAct('move','${i}','up')">↑</button><button class="mini" title="Move down" onclick="prizeAct('move','${i}','down')">↓</button>${del}</td></tr>`;
   }).join('');
   sel.innerHTML = `<option value="">▶ Next in order${next ? ': ' + esc(next.name) : ' (all drawn)'}</option>` +
@@ -450,10 +521,10 @@ function renderReg() {
   $('qrTabs').hidden = !state.ssid;
   if (!state.ssid) qrTab(1); else if (!wifiKey) qrTab(0);
   const key = state.ssid + '\u0001' + state.pass;
-  if (key !== wifiKey) { wifiKey = key; $('wifiImg').src = '/wifi.svg?' + encodeURIComponent(key); }
-  $('regPill').innerHTML = state.regOpen ? '✔ Registration<br><b>OPEN</b>' : '✖ Registration<br><b>CLOSED</b>';
+  if (key !== wifiKey) { wifiKey = key; $('qrWifi').src = '/wifi.svg?' + encodeURIComponent(key); }
+  $('regPill').innerHTML = state.regOpen ? '✔ <span>Registration<br>OPEN</span>' : '✖ <span>Registration<br>CLOSED</span>';
   $('regPill').classList.toggle('closed', !state.regOpen);
-  $('regBtn').textContent = state.regOpen ? '■ Close Registration' : '▶ Open Registration';
+  $('regBtn').innerHTML = state.regOpen ? '<i></i><span>Close<br>Registration</span>' : '▶ <span>Open<br>Registration</span>';
   $('regBtn').classList.toggle('open', !state.regOpen);
   clock = state.closeAt ? state.closeAt - state.now : 0;
   tickClock();
@@ -482,6 +553,23 @@ $('prizeForm').onsubmit = async e => {
   await fetch('/prize', {method: 'POST', body: new URLSearchParams(new FormData(e.target))});
   e.target.reset(); load(true);
 };
+
+// Fit the 1600x900 stage to any screen.
+function fit() { $('stage').style.transform = `scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; }
+addEventListener('resize', fit); fit();
+(function decorate() {
+  const c = ['#facc15','#ec4899','#38bdf8','#4ade80','#f97316','#c084fc'];
+  for (let i = 0; i < 42; i++) {
+    const e = document.createElement('i');
+    Object.assign(e.style, {left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', width: 8 + Math.random() * 10 + 'px', height: 4 + Math.random() * 5 + 'px', background: c[i % c.length], transform: `rotate(${Math.random() * 360}deg)`});
+    $('deco').appendChild(e);
+  }
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * 2 * Math.PI, e = document.createElement('i');
+    e.style.left = 50 + 47.6 * Math.cos(a) + '%'; e.style.top = 50 + 47.6 * Math.sin(a) + '%';
+    $('leds').appendChild(e);
+  }
+})();
 
 load(true); setInterval(load, 3000);
 </script>
