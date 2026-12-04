@@ -18,6 +18,8 @@ QR check-in for events: Staff ID (ASWVN + digits) and full name, prizes, lucky d
    **Settings** also holds the event Wi-Fi (SSID + password, shown above the QR codes with a Wi-Fi join QR)
    and "Winner can spin the next prize from their phone": the latest winner's phone then shows a Spin button.
    **Registration**: close it by hand, or click the timer to close it automatically after N minutes.
+   **Test staff**: the first run adds 50 test staff (ASWVN99001–ASWVN99050) to try the draw.
+   Before the event, open **Settings → Remove test staff** (their draw results go too). "Add 50 test staff" adds them back.
 5. **Export Excel**: sheet *Participants* (with a Note column showing prizes won) and sheet *Winners*.
 
 Data is kept as text files next to the exe: `asw-event-data.txt`, `asw-event-prizes.txt`, `asw-event-winners.txt`, `asw-event-absent.txt`, `asw-event-title.txt`.

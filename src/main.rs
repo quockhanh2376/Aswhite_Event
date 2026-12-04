@@ -82,6 +82,44 @@ fn set(pairs: &[(&str, &str)]) -> std::io::Result<()> {
     write_all(SETTINGS, &rows)
 }
 
+/// Test staff use Staff IDs ASWVN99001..ASWVN99050.
+fn is_test(id: &str) -> bool {
+    id.strip_prefix("ASWVN99")
+        .and_then(|n| n.parse::<u32>().ok())
+        .is_some_and(|n| (1..=50).contains(&n))
+}
+
+fn add_test_staff() -> std::io::Result<()> {
+    const LAST: [&str; 10] = [
+        "Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Võ", "Đặng", "Bùi", "Đỗ", "Ngô",
+    ];
+    const MID: [&str; 5] = ["Văn", "Thị", "Minh", "Ngọc", "Quốc"];
+    const FIRST: [&str; 10] = [
+        "An", "Bình", "Cường", "Dung", "Hà", "Huy", "Lan", "Khánh", "Mai", "Nam",
+    ];
+    let have = people();
+    for i in 1..=50usize {
+        let id = format!("ASWVN{}", 99000 + i);
+        if !have.iter().any(|r| r[1] == id) {
+            let name = format!("{} {} {}", LAST[i % 10], MID[i % 5], FIRST[(i * 7) % 10]);
+            append(PEOPLE, &[&now(), &id, &name])?;
+        }
+    }
+    Ok(())
+}
+
+/// Drops test staff and any draw results that point at them.
+fn remove_test_staff() -> std::io::Result<()> {
+    for (file, col) in [(PEOPLE, 1), (WINNERS, 2), (ABSENT, 2)] {
+        let rows: Vec<Row> = read(file, 3)
+            .into_iter()
+            .filter(|r| !is_test(&r[col]))
+            .collect();
+        write_all(file, &rows)?;
+    }
+    Ok(())
+}
+
 fn epoch() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -136,6 +174,10 @@ fn main() {
         // Port busy: most likely already running, so just show its page.
         Err(_) => return open(&admin),
     };
+    // First run: 50 test staff so the draw can be tried at once (removed in Settings).
+    if !path(PEOPLE).exists() {
+        let _ = add_test_staff();
+    }
     open(&admin);
     for req in server.incoming_requests() {
         let _ = handle(req);
@@ -242,6 +284,14 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("pass", &f("pass")),
                 ("winner_spin", &f("winner_spin")),
             ])?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/test-staff") if local => {
+            if f("action") == "remove" {
+                remove_test_staff()?;
+            } else {
+                add_test_staff()?;
+            }
             req.respond(Response::empty(204))
         }
         (Method::Post, "/reset") if local => {
@@ -603,7 +653,8 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
         js(&setting("pass")),
@@ -759,6 +810,12 @@ mod tests {
             "WIFI:T:WPA;S:Event\\;1;P:p\\:w;;"
         );
         assert_eq!(wifi_qr("Open", ""), "WIFI:T:nopass;S:Open;;");
+    }
+
+    #[test]
+    fn test_ids() {
+        assert!(is_test("ASWVN99001") && is_test("ASWVN99050"));
+        assert!(!is_test("ASWVN99051") && !is_test("ASWVN083") && !is_test("ASWVN099001"));
     }
 
     #[test]

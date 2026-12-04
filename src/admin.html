@@ -82,6 +82,7 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .modal input{font-size:1.2em}
 [hidden]{display:none!important}
+.testbox{background:#fef3c7;border-radius:.6em;padding:.6em;margin-top:.6em;display:flex;flex-wrap:wrap;gap:.5em;align-items:center}
 .rule{color:var(--muted);margin:.6em 0;font-size:.9em}
 .trophy{font-size:2.4em;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
 .brand{display:flex;flex-direction:column;line-height:1}
@@ -210,6 +211,9 @@ input,select{width:100%;font:inherit;padding:.45em .6em;border:1px solid #cfd0e0
     <label style="font-weight:600">Event title<input id="titleInput" maxlength="80"></label>
     <div class="row" style="margin-top:.8em"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
     <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
+    <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
+      <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
+      <button type="button" class="regbtn" onclick="testStaff('remove')">Remove test staff</button></div>
     <label style="font-weight:600;display:block;margin-top:1em">Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
     <button type="button" class="skip" style="margin-top:.6em" onclick="setBg(null)">Use default background</button>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
@@ -418,6 +422,7 @@ function fullscreen() {
 function openSettings() {
   $('titleInput').value = state.title; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
+  $('testCount').textContent = state.tests;
   $('settings').classList.add('show'); $('titleInput').focus();
 }
 $('settingsForm').onsubmit = async e => {
@@ -434,6 +439,11 @@ async function setBg(file) {
   $('bgInput').value = ''; hide('settings'); load(true);
 }
 
+async function testStaff(action) {
+  if (action === 'remove' && !confirm('Remove all test staff and their draw results?')) return;
+  await fetch('/test-staff', {method: 'POST', body: new URLSearchParams({action})});
+  await load(true); $('testCount').textContent = state.tests;
+}
 let wifiKey = '';
 function renderReg() {
   $('ssid').textContent = state.ssid || '(set in Settings)'; $('pass').textContent = state.pass || '–';
