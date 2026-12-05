@@ -86,6 +86,9 @@ button:disabled{opacity:.6;cursor:default}
 #prizeForm input,#prizeForm select{width:100%;margin-top:2px;padding:5px 7px;font:inherit;font-size:12.5px;border:1.5px solid #cbd7f7;border-radius:7px;background:#fff}
 .add{margin:6px 10px 6px;padding:6px;border-radius:9px;background:linear-gradient(180deg,#2998ff,#1454d6);color:#fff;font-weight:800;font-size:13px}
 tr.nextrow td{background:#e0f2fe}
+#prizeRows tr{cursor:grab}
+#prizeRows .grip{white-space:nowrap;color:#64748b}
+#prizeRows tr.dropat td{box-shadow:inset 0 3px 0 #2563eb}
 .mini{padding:1px 6px;border-radius:5px;background:#e3e9ff;color:#2c385e;font-size:12px;margin-left:2px}
 .winner-cell{font-size:11.5px;line-height:1.25;font-weight:700}
 /* Staff list */
@@ -461,7 +464,7 @@ function renderPrizes() {
   $('prizeRows').innerHTML = state.prizes.map((p, i) => {
     const done = p.winners.length >= p.qty, isNext = next && p.name === next.name;
     const del = p.winners.length ? '' : `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
-    return `<tr class="${isNext ? 'nextrow' : ''}"><td>${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
+    return `<tr class="${isNext ? 'nextrow' : ''}" draggable="true" data-i="${i}" title="Drag to change the draw order"><td class="grip">⠿ ${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
       `<td style="white-space:nowrap"><button class="mini" title="Move up" onclick="prizeAct('move','${i}','up')">↑</button><button class="mini" title="Move down" onclick="prizeAct('move','${i}','down')">↓</button>${del}</td></tr>`;
   }).join('');
   sel.innerHTML = `<option value="">▶ Next in order${next ? ': ' + esc(next.name) : ' (all drawn)'}</option>` +
@@ -473,6 +476,21 @@ function showNow() {
   const p = chosenPrize();
   $('now').innerHTML = p ? `Now drawing: <b>${esc(p.name)}</b>${p.value ? ' – ' + esc(p.value) : ''} <small>(${p.winners.length + 1}/${p.qty})</small>` : (state.prizes.length ? 'All prizes have been drawn 🎉' : 'Add prizes to start');
 }
+// Drag a prize row onto another row to change the draw order.
+let dragFrom = null;
+$('prizeRows').addEventListener('dragstart', e => { const tr = e.target.closest('tr'); dragFrom = tr && +tr.dataset.i; e.dataTransfer.effectAllowed = 'move'; });
+$('prizeRows').addEventListener('dragover', e => {
+  const tr = e.target.closest('tr'); if (!tr || dragFrom === null) return;
+  e.preventDefault(); $('prizeRows').querySelectorAll('.dropat').forEach(r => r.classList.remove('dropat')); tr.classList.add('dropat');
+});
+$('prizeRows').addEventListener('drop', async e => {
+  e.preventDefault(); const tr = e.target.closest('tr'); const from = dragFrom; dragFrom = null;
+  $('prizeRows').querySelectorAll('.dropat').forEach(r => r.classList.remove('dropat'));
+  if (!tr || from === null || +tr.dataset.i === from) return;
+  await fetch('/prize/moveto', {method: 'POST', body: new URLSearchParams({name: state.prizes[from].name, to: tr.dataset.i})});
+  load(true);
+});
+$('prizeRows').addEventListener('dragend', () => { dragFrom = null; $('prizeRows').querySelectorAll('.dropat').forEach(r => r.classList.remove('dropat')); });
 async function prizeAct(act, i, dir) {
   const p = state.prizes[+i];
   if (act === 'delete' && !confirm(`Delete prize "${p.name}"?`)) return;
@@ -531,7 +549,8 @@ async function spin() {
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
   holdWheel = true; spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
-  await mascotPress();
+  // The mascot show must never block the draw: give up on it after 12 s or on any error.
+  try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
   requestAnimationFrame(follow); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
@@ -777,7 +796,11 @@ setInterval(() => {
     say(m, pick1(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']), 3500, true);
   } else if (phraseList().length) say(m, pick1(phraseList()), 3500);
 }, 2500);
-const runTo = (m, x, y = 0) => new Promise(r => { m.target = {x, y}; m.done = r; });
+// A new target settles the old one, and a run never waits more than 5 s, so no animation can stall a draw.
+const runTo = (m, x, y = 0) => new Promise(r => {
+  const prev = m.done; m.target = {x, y}; m.done = r; prev && prev();
+  setTimeout(() => { if (m.done === r) { m.x = x; m.y = y; m.target = null; m.done = null; r(); } }, 5000);
+});
 // A random box runs over and presses Spin (by hand or by jumping on it).
 async function mascotPress() {
   if (!mascotOn()) return;

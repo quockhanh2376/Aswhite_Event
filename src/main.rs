@@ -185,9 +185,10 @@ fn main() {
     // First run: sample prizes to test with (edit or delete in the Prizes table).
     if !path(PRIZES).exists() {
         for p in [
-            ["First Prize", "1", "iPhone 18 Fold", "1"],
-            ["Second Prize", "2", "iPad mini", "1"],
+            // Draw order: smallest prize first, the top prize last.
             ["Third Prize", "3", "AirPods Pro 3", "1"],
+            ["Second Prize", "2", "iPad mini", "1"],
+            ["First Prize", "1", "iPhone 18 Fold", "1"],
         ] {
             let _ = append(PRIZES, &p);
         }
@@ -358,6 +359,17 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     all.swap(i, j);
                     write_all(PRIZES, &all)?;
                 }
+            }
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/prize/moveto") if local => {
+            // Drag and drop: move a prize to a new position in the draw order.
+            let mut all = prizes();
+            if let Some(i) = all.iter().position(|p| p[0] == f("name")) {
+                let to = f("to").parse::<usize>().unwrap_or(i).min(all.len() - 1);
+                let p = all.remove(i);
+                all.insert(to, p);
+                write_all(PRIZES, &all)?;
             }
             req.respond(Response::empty(204))
         }
