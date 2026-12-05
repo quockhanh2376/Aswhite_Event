@@ -103,6 +103,8 @@ tr.nextrow td{background:#e0f2fe}
 .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:14px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.12);background:linear-gradient(180deg,#ffe066,#f59f00);color:#3d2600;border:1px solid #ffd43b;margin:1px}
 .badge.first{background:linear-gradient(180deg,#ff6b6b,#d6336c);color:#fff;border-color:#ffa8a8}
 .badge.away{background:#9aa5be;color:#fff;border-color:#9aa5be;padding:3px 14px}
+#rows.shuffled{animation:shuf .5s ease-out}
+@keyframes shuf{from{opacity:.2;transform:translateY(12px)}}
 .welcome{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff;font-size:20px;font-weight:800;padding:10px 14px;border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.25);transform:translateY(-130%);transition:transform .4s}
 .welcome.show{transform:none}
 .welcome small{display:block;font-size:12px;font-weight:600;opacity:.9}
@@ -502,6 +504,9 @@ function shuffle() {
   const ids = state.people.map(p => p.id);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   order = ids; renderList(new Set());
+  // Make it visible: list jumps to the top and fades in, the wheel gets new names.
+  $('list').scrollTop = 0; $('rows').classList.remove('shuffled'); void $('rows').offsetWidth; $('rows').classList.add('shuffled');
+  if (!spinning && state.people.length) drawWheel(sample(12));
 }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
