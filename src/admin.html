@@ -291,6 +291,7 @@ body.spinning .rim .bezel{animation:none}
     <label>Event title<input id="titleInput" maxlength="80"></label>
     <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
     <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
+    <label class="check"><input type="checkbox" id="musicInput"> 🎵 Background music</label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
       <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
       <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
@@ -345,8 +346,8 @@ async function load(force) {
   const fresh = known ? state.people.filter(p => !known.has(p.id)) : [];
   known = ids;
   if (order) order = order.filter(id => ids.has(id)).concat(state.people.map(p => p.id).filter(id => !order.includes(id)));
-  renderList(new Set(fresh.map(p => p.id)));
-  renderPrizes();
+  // While the wheel turns, keep the winner hidden; load(true) runs once it stops.
+  if (!spinning) { renderList(new Set(fresh.map(p => p.id))); renderPrizes(); }
   if (!spinning && !slices.length && state.people.length) drawWheel(sample(12));
   fresh.forEach(welcome);
   renderReg();
@@ -456,7 +457,7 @@ async function spin() {
   }
   turnTo(slices.indexOf(name), 6, 5.5);
   await wait(5700);
-  spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); showNow();
+  spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); load(true); showNow();
   $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
   $('skipBtn').disabled = false; $('testBtn').disabled = false;
   $('testBtn').onclick = async () => {
@@ -498,10 +499,12 @@ function fullscreen() {
 function openSettings() {
   $('titleInput').value = state.title; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
+  $('musicInput').checked = musicOn;
   $('testCount').textContent = state.tests;
   $('settings').classList.add('show'); $('titleInput').focus();
 }
 $('settingsForm').onsubmit = async e => {
+  setMusic($('musicInput').checked);
   e.preventDefault();
   await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : ''})});
   const file = $('bgInput').files[0];
@@ -575,6 +578,36 @@ addEventListener('resize', fit); fit();
     $('leds').appendChild(e);
   }
 })();
+
+// Background music: a cheerful loop made with Web Audio (no file needed).
+let musicOn = true, audio = null, musicTimer = null;
+try { musicOn = localStorage.getItem('music') !== 'off'; } catch {}
+function playMusic() {
+  if (!musicOn || musicTimer) return;
+  audio = audio || new AudioContext(); audio.resume();
+  const notes = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587];
+  const bass = [131, 131, 175, 175, 131, 131, 196, 196];
+  let step = 0;
+  const tone = (f, t, len, vol, type) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.start(t); o.stop(t + len);
+  };
+  musicTimer = setInterval(() => {
+    const t = audio.currentTime + 0.05;
+    tone(notes[step % 16], t, 0.25, 0.05, 'triangle');
+    if (step % 2 === 0) tone(bass[(step / 2) % 8], t, 0.45, 0.06, 'sine');
+    step++;
+  }, 220);
+}
+function setMusic(on) {
+  musicOn = on;
+  try { localStorage.setItem('music', on ? 'on' : 'off'); } catch {}
+  if (on) playMusic(); else { clearInterval(musicTimer); musicTimer = null; }
+}
+// Browsers only allow sound after the first click.
+addEventListener('pointerdown', playMusic);
 
 load(true); setInterval(load, 3000);
 </script>
