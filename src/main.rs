@@ -313,6 +313,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("winner_spin", &f("winner_spin")),
                 ("mascot", &f("mascot")),
                 ("ask_email", &f("ask_email")),
+                ("chars", &f("chars")),
                 (
                     "phrases",
                     &phrases(&field(&body, "phrases").unwrap_or_default()),
@@ -746,7 +747,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -754,6 +755,7 @@ fn state_json() -> String {
         setting("winner_spin") == "on",
         setting("mascot") != "off",
         setting("ask_email") == "on",
+        js(&setting("chars")),
         js(&setting("phrases")),
         reg_open(),
         setting("close_at").parse::<u64>().unwrap_or(0),

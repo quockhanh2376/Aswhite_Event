@@ -191,6 +191,19 @@ body.spinning .rim .bezel{animation:none}
 @keyframes hop{50%{translate:0 -22px}}
 @keyframes clapL{from{transform:rotate(-20deg)}to{transform:rotate(-70deg)}}
 @keyframes clapR{from{transform:rotate(20deg)}to{transform:rotate(70deg)}}
+/* Character-specific moves (data-c on .mascot) */
+.mascot[data-c=bee] .wing{transform-box:fill-box;transform-origin:50% 100%;animation:flap .09s infinite alternate}
+@keyframes flap{to{transform:scaleY(.35)}}
+.mascot:where([data-c=bee]) .mbody{animation:float 1.4s ease-in-out infinite}
+.mascot:where([data-c=bee]).walk .mbody{animation:float .5s ease-in-out infinite}
+.mascot[data-c=bee].walk .leg{animation:none}
+@keyframes float{50%{translate:0 -14px}}
+.mascot.hoho .mbody{animation:hoho .18s 6 alternate}
+@keyframes hoho{from{scale:1.06 .95}to{scale:.96 1.05}}
+.mascot.hoho .armL{transform:rotate(-35deg)}.mascot.hoho .armR{transform:rotate(35deg)}
+.mascot.magic .armR{transform:rotate(-70deg);transition:transform .3s}
+.spark{position:absolute;font-size:20px;pointer-events:none;animation:spark 1.4s ease-out forwards}
+@keyframes spark{from{opacity:1;transform:translate(0,0) scale(.6)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.3) rotate(180deg)}}
 .bubble{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%) scale(0);transform-origin:50% 100%;background:#fff;color:#1e1b4b;font-weight:800;font-size:17px;padding:10px 16px;border-radius:18px;border:3px solid #facc15;box-shadow:0 6px 16px rgba(0,0,0,.35);white-space:nowrap;transition:transform .25s}
 .bubble.show{transform:translateX(-50%) scale(1)}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:#facc15;border-bottom:0}
@@ -372,6 +385,11 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
     <div id="musicInfo" class="rule"></div>
     <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
     <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
+    <div style="display:flex;gap:.6em">
+      <label style="flex:1">Character 1 (normal)<select id="char0"></select></label>
+      <label style="flex:1">Character 2 (big)<select id="char1"></select></label>
+      <label style="flex:1">Character 3 (small)<select id="char2"></select></label>
+    </div>
     <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascots press Spin and cheer winners</label>
     <label>Mascot phrases (one per line, Vietnamese or English; leave empty for none)<textarea id="phrasesInput"></textarea></label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
@@ -630,6 +648,7 @@ function openSettings() {
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
   $('mascotInput').checked = state.mascot;
   $('emailInput').checked = state.askEmail;
+  charsOf().forEach((c, i) => $('char' + i).value = c);
   $('phrasesInput').value = phraseList().join('\n');
   $('testCount').textContent = state.tests;
   $('settings').classList.add('show'); $('titleInput').focus();
@@ -640,7 +659,7 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   hide('settings'); load(true);
@@ -753,13 +772,40 @@ const DEFAULT_PHRASES = ['Chúc mọi người may mắn! 🍀', 'Good luck ever
 const phraseList = () => state.phrases === '-' ? [] : state.phrases ? state.phrases.split('|') : DEFAULT_PHRASES;
 const pick1 = a => a[Math.floor(Math.random() * a.length)];
 // Three gift boxes (normal, big, small) roam the screen, chat, press Spin and cheer.
+// Characters share the same parts (legs, arms, eyes) so every move works for each.
+const LEGS = c => `<g class="leg legL"><rect x="28" y="80" width="10" height="22" rx="4" fill="${c}"/><ellipse cx="31" cy="103" rx="10" ry="5" fill="#1f2937"/></g><g class="leg legR"><rect x="54" y="80" width="10" height="22" rx="4" fill="${c}"/><ellipse cx="61" cy="103" rx="10" ry="5" fill="#1f2937"/></g>`;
+const ARMS = (sleeve, hand, extra = '') => `<g class="arm armL"><rect x="2" y="48" width="18" height="9" rx="4.5" fill="${sleeve}"/><circle cx="4" cy="52" r="6" fill="${hand}"/></g><g class="arm armR"><rect x="72" y="48" width="18" height="9" rx="4.5" fill="${sleeve}"/><circle cx="88" cy="52" r="6" fill="${hand}"/>${extra}</g>`;
+const EYES = (y, l = 40, r2 = 52) => `<circle cx="${l}" cy="${y}" r="5" fill="#fff"/><circle cx="${r2}" cy="${y}" r="5" fill="#fff"/><circle class="eye" cx="${l + 1}" cy="${y + 1}" r="2.6" fill="#1e1b4b"/><circle class="eye" cx="${r2 + 1}" cy="${y + 1}" r="2.6" fill="#1e1b4b"/>`;
+const CHARS = {
+  gift: {label: '🎁 Gift box', svg: null},
+  santa: {label: '🎅 Santa Claus', svg: LEGS('#b91c1c') + ARMS('#dc2626', '#f8fafc') +
+    `<ellipse cx="46" cy="66" rx="30" ry="22" fill="#dc2626"/><rect x="44" y="46" width="4" height="40" fill="#f8fafc"/><rect x="17" y="63" width="58" height="7" fill="#111827"/><rect x="40" y="62" width="12" height="9" rx="2" fill="none" stroke="#facc15" stroke-width="2.5"/>
+     <circle cx="46" cy="34" r="16" fill="#fcd9b6"/><path d="M28 36Q30 62 46 64Q62 62 64 36Q58 46 46 46Q34 46 28 36Z" fill="#f8fafc"/><path d="M37 43Q46 38 55 43Q46 47 37 43Z" fill="#e5e7eb"/>
+     ${EYES(32)}<circle cx="46" cy="38" r="2.5" fill="#fb7185"/>
+     <path d="M29 24Q46 -6 70 8L66 24Z" fill="#dc2626"/><rect x="27" y="20" width="39" height="8" rx="4" fill="#f8fafc"/><circle cx="70" cy="8" r="5" fill="#f8fafc"/>`},
+  fairy: {label: '🧙 Fairy (Ông Tiên)', svg: LEGS('#e2e8f0') + ARMS('#f1f5f9', '#fcd9b6',
+    `<rect x="85" y="18" width="4" height="62" rx="2" fill="#92400e"/><path d="M87 6l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z" fill="#fde047" stroke="#f59e0b"/>`) +
+    `<path d="M22 86L30 44H62L70 86Z" fill="#f8fafc"/><rect x="28" y="58" width="36" height="6" rx="3" fill="#38bdf8"/>
+     <circle cx="46" cy="32" r="15" fill="#fcd9b6"/><ellipse cx="46" cy="16" rx="9" ry="7" fill="#f8fafc"/><path d="M31 28Q30 18 46 17Q62 18 61 28Q56 22 46 22Q36 22 31 28Z" fill="#f8fafc"/>
+     <path d="M33 38Q34 50 46 80Q58 50 59 38Q52 44 46 44Q40 44 33 38Z" fill="#f8fafc"/><path d="M35 26h8M49 26h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+     ${EYES(31)}<path d="M40 41Q46 45 52 41" stroke="#94a3b8" stroke-width="2" fill="none" stroke-linecap="round"/>`},
+  bee: {label: '🐝 Honey bee', svg:
+    `<g class="leg legL"><path d="M34 80L30 100" stroke="#111827" stroke-width="4" stroke-linecap="round"/></g><g class="leg legR"><path d="M58 80L62 100" stroke="#111827" stroke-width="4" stroke-linecap="round"/></g>
+     <ellipse class="wing" cx="30" cy="26" rx="13" ry="18" fill="#e0f2fe" opacity=".85" stroke="#7dd3fc"/><ellipse class="wing" cx="62" cy="26" rx="13" ry="18" fill="#e0f2fe" opacity=".85" stroke="#7dd3fc"/>
+     ${ARMS('#111827', '#111827')}
+     <ellipse cx="46" cy="58" rx="30" ry="26" fill="#facc15"/><path d="M24 50Q46 44 68 50L72 60Q46 54 20 60Z" fill="#111827"/><path d="M22 70Q46 64 70 70L66 78Q46 73 26 78Z" fill="#111827"/><path d="M42 84L46 94L50 84Z" fill="#111827"/>
+     ${EYES(40, 37, 55)}<path d="M40 48Q46 53 52 48" stroke="#7c2d12" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="30" cy="46" r="3.5" fill="#fb7185" opacity=".7"/><circle cx="62" cy="46" r="3.5" fill="#fb7185" opacity=".7"/>
+     <path d="M38 34Q32 18 26 14M54 34Q60 18 66 14" stroke="#111827" stroke-width="2.5" fill="none"/><circle cx="26" cy="14" r="3.5" fill="#111827"/><circle cx="66" cy="14" r="3.5" fill="#111827"/>`},
+};
+const charsOf = () => { const v = (state.chars || '').split(','); return [0, 1, 2].map(i => CHARS[v[i]] ? v[i] : 'gift'); };
+for (let i = 0; i < 3; i++) $('char' + i).innerHTML = Object.entries(CHARS).map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
 const TPL = $('mascot');
+CHARS.gift.svg = TPL.querySelector('svg').innerHTML;
 const MS = [[1, 0], [1.35, 200], [0.7, 90]].map(([s, hue], i) => {
   const el = i ? TPL.cloneNode(true) : TPL;
   if (i) { el.removeAttribute('id'); $('mlayer').appendChild(el); }
   const svg = el.querySelector('svg'); svg.setAttribute('width', 92 * s); svg.setAttribute('height', 108 * s);
-  svg.style.filter = hue ? `hue-rotate(${hue}deg)` : '';
-  return {el, s, bubble: el.querySelector('.bubble'), x: 100 + i * 500, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, timer: 0};
+  return {el, s, hue, c: 'gift', bubble: el.querySelector('.bubble'), x: 100 + i * 500, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, timer: 0};
 });
 const mascotOn = () => !!state.mascot;
 function say(m, text, ms, big) {
@@ -768,8 +814,28 @@ function say(m, text, ms, big) {
 }
 function act(m, cls, ms) { m.el.classList.add(cls); setTimeout(() => m.el.classList.remove(cls), ms); }
 // Each picks a random spot, walks there, rests, maybe does a trick.
+function setChar(m, c) {
+  m.c = c; m.el.dataset.c = c;
+  const svg = m.el.querySelector('svg'); svg.innerHTML = CHARS[c].svg;
+  svg.style.filter = c === 'gift' && m.hue ? `hue-rotate(${m.hue}deg)` : '';
+}
+// Character tricks: Santa laughs, the fairy waves the staff and sprinkles stars, the bee loops.
+function special(m) {
+  if (m.c === 'santa') { act(m, 'hoho', 1100); say(m, 'Ho ho ho! 🎅', 1600); }
+  else if (m.c === 'fairy') {
+    act(m, 'magic', 1400);
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement('span'); s.className = 'spark'; s.textContent = pick1(['✨', '⭐', '🌟']);
+      s.style.left = 92 * m.s + 'px'; s.style.top = '0px';
+      s.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); s.style.setProperty('--dy', (Math.random() * 120 - 20) + 'px');
+      m.el.appendChild(s); setTimeout(() => s.remove(), 1500);
+    }
+  } else act(m, 'yeah', 900);
+}
 (function walk() {
   const now = performance.now();
+  const want = charsOf();
+  MS.forEach((m, i) => { if (m.c !== want[i]) setChar(m, want[i]); });
   for (const m of MS) {
     const el = m.el; el.hidden = !state.mascot;
     let moving = false;
@@ -789,6 +855,7 @@ function act(m, cls, ms) { m.el.classList.add(cls); setTimeout(() => m.el.classL
           m.goal = null; m.rest = now + Math.random() * 2500;
           const r = Math.random();
           if (r < 0.15) act(m, 'yeah', 900);
+          else if (r < 0.25 && m.c !== 'gift') special(m);
           else if (r < 0.3) act(m, 'cheer', 1500);
           else if (r < 0.45) { m.dir = -m.dir; setTimeout(() => m.dir = -m.dir, 600); }
         }
