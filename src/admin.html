@@ -34,7 +34,7 @@ button:disabled{opacity:.6;cursor:default}
 .g-blue{background:linear-gradient(180deg,#2998ff,#1454d6);border-color:#7cc4ff}
 .g-navy{background:linear-gradient(180deg,#4b55b8,#2d3282);border-color:#8c96ff}
 .g-violet{background:linear-gradient(180deg,#5d46b8,#382585);border-color:#a68eff}
-.main-grid{display:grid;grid-template-columns:360px 1fr 430px;gap:18px;flex:1;min-height:0}
+.main-grid{display:grid;grid-template-columns:440px 1fr 480px;gap:18px;flex:1;min-height:0}
 .col{display:flex;flex-direction:column;gap:14px;min-height:0}
 .card{background:#f6f8ff;border-radius:18px;border:2.5px solid #96d4ff;box-shadow:0 0 22px rgba(72,187,255,.45),0 12px 28px rgba(8,4,36,.65);overflow:hidden;display:flex;flex-direction:column;color:#192242;min-height:0}
 .card-head{padding:10px 16px;display:flex;align-items:center;justify-content:space-between;color:#fff;font-weight:800;font-size:16.5px;text-shadow:0 2px 4px rgba(0,0,0,.3);position:relative;flex-shrink:0}
@@ -70,6 +70,10 @@ button:disabled{opacity:.6;cursor:default}
 .btn-reg{width:100%;background:linear-gradient(180deg,#ff4b4b,#c91818);border-radius:9px;padding:7px 8px;color:#fff;font-weight:700;font-size:12px;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 3px 8px rgba(201,24,24,.35)}
 .btn-reg.open{background:linear-gradient(180deg,#32d769,#18a849)}
 .btn-reg i{width:11px;height:11px;background:#fff;border-radius:2px;flex-shrink:0}
+.card.folded .scan-body{display:none}
+.fold{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;width:30px;height:26px;font-size:13px;position:relative;z-index:1}
+#rows td.n,.winner-cell{white-space:nowrap}
+#rows tr.flash td{background:#fde047!important;color:#1e1b4b;transition:none}
 .url-bar{border-top:1px solid #e1e8fa;padding-top:7px;text-align:center;font-size:13px;font-weight:700;color:#1f2b4d}
 .credit{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:#7c3aed;margin-top:-4px}
 /* Tables */
@@ -114,8 +118,8 @@ tr.nextrow td{background:#e0f2fe}
 .center{display:flex;flex-direction:column;align-items:center;justify-content:space-between;position:relative}
 .now{font-family:Montserrat,sans-serif;font-weight:800;font-size:22px;text-shadow:0 3px 8px rgba(0,0,0,.5);text-align:center}
 .now b{color:#ffd53d}
-.wheel-asm{position:relative;width:470px;height:540px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.rim{position:relative;width:440px;height:440px;border-radius:50%;background:linear-gradient(145deg,#ffe787,#f59e0b 45%,#b45309 80%,#fde047);padding:18px;box-shadow:0 0 45px rgba(255,200,55,.65),0 18px 36px rgba(8,3,33,.85),inset 0 2px 6px rgba(255,255,255,.8);display:flex;align-items:center;justify-content:center;z-index:3}
+.wheel-asm{position:relative;width:440px;height:500px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rim{position:relative;width:395px;height:395px;border-radius:50%;background:linear-gradient(145deg,#ffe787,#f59e0b 45%,#b45309 80%,#fde047);padding:18px;box-shadow:0 0 45px rgba(255,200,55,.65),0 18px 36px rgba(8,3,33,.85),inset 0 2px 6px rgba(255,255,255,.8);display:flex;align-items:center;justify-content:center;z-index:3}
 .bezel{width:100%;height:100%;border-radius:50%;background:#2c105e;padding:5px;box-shadow:inset 0 4px 12px rgba(0,0,0,.75)}
 .rim:hover .bezel{animation:wiggle 2.4s ease-in-out infinite}
 body.spinning .rim .bezel{animation:none}
@@ -194,8 +198,8 @@ body.spinning .rim .bezel{animation:none}
 
   <main class="main-grid">
     <section class="col">
-      <div class="card">
-        <div class="card-head h-blue"><div class="t">▣ Scan to Register</div></div>
+      <div class="card" id="regCard">
+        <div class="card-head h-blue"><div class="t">▣ Scan to Register</div><button class="fold" id="foldBtn" onclick="fold()" title="Show / hide">▲</button></div>
         <div class="scan-body">
           <div class="wifi-box">
             <div class="wifi-row">📶 <span class="wifi-label">Wi-Fi SSID:</span><span class="wifi-val" id="ssid"></span></div>
@@ -403,7 +407,7 @@ async function prizeAct(act, i, dir) {
   list.ontouchstart = () => hover = true; list.ontouchend = () => setTimeout(() => hover = false, 4000);
   (function step() {
     const half = list.scrollHeight / 2;
-    if (!hover && list.scrollHeight > list.clientHeight + 4) {
+    if (!hover && !spinning && list.scrollHeight > list.clientHeight + 4) {
       acc += 0.35; const px = Math.floor(acc); acc -= px;
       list.scrollTop += px;
       if (list.scrollTop >= half) list.scrollTop -= half;
@@ -443,7 +447,7 @@ async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
-  spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); status('Spinning…');
+  spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); fold(true); requestAnimationFrame(follow); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
@@ -457,7 +461,9 @@ async function spin() {
   }
   turnTo(slices.indexOf(name), 6, 5.5);
   await wait(5700);
-  spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); load(true); showNow();
+  spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); await load(true); showNow();
+  const wr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
+  if (wr) { wr.classList.add('flash'); $('list').scrollTop = wr.offsetTop - $('list').clientHeight / 2; }
   $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
   $('skipBtn').disabled = false; $('testBtn').disabled = false;
   $('testBtn').onclick = async () => {
@@ -524,6 +530,26 @@ async function testStaff(action) {
   await load(true); $('testCount').textContent = state.tests;
 }
 let wifiKey = '';
+let lastOpen = null;
+function fold(on) {
+  const c = $('regCard'); on = on === undefined ? !c.classList.contains('folded') : on;
+  c.classList.toggle('folded', on); $('foldBtn').textContent = on ? '▼' : '▲';
+}
+// While spinning, flash the list row of the name under the pointer.
+function follow() {
+  if (!spinning) return;
+  const m = getComputedStyle($('wheel')).transform;
+  if (m && m !== 'none') {
+    const [a, b] = m.slice(7).split(',').map(Number), deg = Math.atan2(b, a) * 180 / Math.PI;
+    const n = slices.length, name = slices[Math.floor(((-deg % 360) + 360) % 360 / (360 / n)) % n];
+    const tr = [...$('rows').rows].find(r => r.cells[2] && r.cells[2].textContent === name);
+    if (tr && !tr.classList.contains('flash')) {
+      $('rows').querySelectorAll('.flash').forEach(r => r.classList.remove('flash'));
+      tr.classList.add('flash'); $('list').scrollTop = tr.offsetTop - $('list').clientHeight / 2;
+    }
+  }
+  requestAnimationFrame(follow);
+}
 function renderReg() {
   $('ssid').textContent = state.ssid || '(set in Settings)'; $('pass').textContent = state.pass || '–';
   $('qrTabs').hidden = !state.ssid;
@@ -534,6 +560,7 @@ function renderReg() {
   $('regPill').classList.toggle('closed', !state.regOpen);
   $('regBtn').innerHTML = state.regOpen ? '<i></i><span>Close<br>Registration</span>' : '▶ <span>Open<br>Registration</span>';
   $('regBtn').classList.toggle('open', !state.regOpen);
+  if (state.regOpen !== lastOpen) { fold(!state.regOpen); lastOpen = state.regOpen; }
   clock = state.closeAt ? state.closeAt - state.now : 0;
   tickClock();
 }
