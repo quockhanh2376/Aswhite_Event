@@ -197,6 +197,11 @@ body.spinning .rim .bezel{animation:none}
 #storm svg{position:absolute;inset:0;width:100%;height:100%}
 #storm.flash{animation:flash .45s ease-out}
 @keyframes flash{0%{opacity:1;background:rgba(220,240,255,.85)}30%{opacity:1;background:rgba(220,240,255,.15)}100%{opacity:0}}
+#dim{position:fixed;inset:-2000px;background:rgba(5,2,20,.62);opacity:0;pointer-events:none;transition:opacity 1.5s;z-index:-1}
+body.suspense #dim{opacity:1}
+body.suspense .center{z-index:6}
+body.suspense .main-grid > .col:last-child{position:relative;z-index:7}
+body.suspense .leds i{animation-duration:.18s}
 .confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .form{text-align:left;font-size:15px;width:min(640px,92vw)}
@@ -267,13 +272,15 @@ body.spinning .rim .bezel{animation:none}
           <label>Value<input name="value" maxlength="60" placeholder="iPhone 16"></label>
           <label style="flex:.45">Qty<input name="qty" type="number" min="1" value="1" required></label>
           <label style="flex:.45" title="Spin again automatically before stopping">Spins<select name="spins"><option>1</option><option>2</option><option>3</option></select></label>
+          <label style="flex:.5" title="Slow, tense finish with drumroll and dimmed screen">Suspense<input type="checkbox" name="suspense" style="width:auto;margin-top:7px"></label>
         </form>
         <button class="add" form="prizeForm">＋ Add Prize</button>
-        <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Spins</th><th>Winner</th><th></th></tr></thead><tbody id="prizeRows"></tbody></table></div>
+        <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Spins</th><th title="Suspense">🥁</th><th>Winner</th><th></th></tr></thead><tbody id="prizeRows"></tbody></table></div>
       </div>
     </section>
 
     <section class="center">
+      <div id="dim"></div>
       <div class="now" id="now"></div>
       <div class="wheel-asm">
         <svg class="pointer" width="46" height="52" viewBox="0 0 46 52" fill="none"><path d="M23 50L5 14C2.5 8 7 2 14 2H32C39 2 43.5 8 41 14L23 50Z" fill="#E11D48" stroke="#FDE047" stroke-width="3"/><circle cx="23" cy="14" r="5" fill="#FFFBEB"/></svg>
@@ -442,7 +449,7 @@ function renderPrizes() {
   $('prizeRows').innerHTML = state.prizes.map((p, i) => {
     const done = p.winners.length >= p.qty, isNext = next && p.name === next.name;
     const del = p.winners.length ? '' : `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
-    return `<tr class="${isNext ? 'nextrow' : ''}"><td>${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
+    return `<tr class="${isNext ? 'nextrow' : ''}"><td>${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
       `<td style="white-space:nowrap"><button class="mini" title="Move up" onclick="prizeAct('move','${i}','up')">↑</button><button class="mini" title="Move down" onclick="prizeAct('move','${i}','down')">↓</button>${del}</td></tr>`;
   }).join('');
   sel.innerHTML = `<option value="">▶ Next in order${next ? ': ' + esc(next.name) : ' (all drawn)'}</option>` +
@@ -498,10 +505,10 @@ function shuffle() {
 }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-function turnTo(index, extraTurns, secs) {
+function turnTo(index, extraTurns, secs, ease = 'cubic-bezier(.35,.08,.08,1)') {
   const center = (index + 0.5) * 360 / slices.length;
   angle += 360 * extraTurns + ((((-center - angle) % 360) + 360) % 360);
-  $('wheel').style.transition = `transform ${secs}s cubic-bezier(.35,.08,.08,1)`;
+  $('wheel').style.transition = `transform ${secs}s ${ease}`;
   $('wheel').style.transform = `rotate(${angle}deg)`;
 }
 async function spin() {
@@ -522,8 +529,18 @@ async function spin() {
     await wait(5200);
     $('again').classList.add('show'); await wait(900); $('again').classList.remove('show');
   }
-  turnTo(slices.indexOf(name), 11, 8);
-  await wait(8200);
+  if (p.suspense) {
+    // Long, crawling finish with a drumroll and the screen dimmed around the wheel.
+    stopMusic(); document.body.classList.add('suspense');
+    turnTo(slices.indexOf(name), 12, 13, 'cubic-bezier(.22,.1,0,1)');
+    setTimeout(drumroll, 6500);
+    await wait(13200);
+    document.body.classList.remove('suspense');
+    if (!cheerOn) playMusic();
+  } else {
+    turnTo(slices.indexOf(name), 11, 8);
+    await wait(8200);
+  }
   spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); await load(true); showNow();
   const wr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
   if (wr) { wr.classList.add('flash'); $('list').scrollTop = wr.offsetTop - $('list').clientHeight / 2; }
@@ -848,6 +865,20 @@ function bolt() {
   let x = 20 + Math.random() * 60, y = 0, d = `M${x} 0`;
   while (y < 100) { y += 6 + Math.random() * 10; x += Math.random() * 12 - 6; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
   return `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}" stroke="#fff" stroke-width="0.8" fill="none" filter="drop-shadow(0 0 2px #a5f3fc)"/></svg>`;
+}
+// Snare roll speeding up for ~6.5 s, then a bass hit as the wheel stops.
+function drumroll() {
+  if (!cheerOn) return;
+  const a = ctx(), t0 = a.currentTime + 0.05, len = 6.5;
+  const noise = a.createBuffer(1, a.sampleRate * 0.08, a.sampleRate), d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * 0.015));
+  for (let t = 0; t < len;) {
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = noise; f.type = 'highpass'; f.frequency.value = 1200; g.gain.value = 0.25 + 0.5 * t / len;
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start(t0 + t);
+    t += 0.12 - 0.08 * t / len;
+  }
+  tone(60, t0 + len, 1.2, 0.6, 'sine'); tone(90, t0 + len, 0.6, 0.4, 'triangle');
 }
 function thunder() {
   if (!cheerOn) return;

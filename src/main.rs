@@ -43,12 +43,14 @@ fn read(file: &str, cols: usize) -> Vec<Row> {
 fn prizes() -> Vec<Row> {
     let mut v = read(PRIZES, 3);
     for p in &mut v {
-        let (value, spins) = match p[2].split_once('\t') {
-            Some((v, s)) => (v.to_string(), s.to_string()),
-            None => (p[2].clone(), "1".into()),
-        };
+        // Older files lack the later columns: spins defaults to 1, suspense to off.
+        let mut rest = p[2].split('\t').map(str::to_string);
+        let value = rest.next().unwrap_or_default();
+        let spins = rest.next().unwrap_or_else(|| "1".into());
+        let suspense = rest.next().unwrap_or_default();
         p[2] = value;
         p.push(spins);
+        p.push(suspense);
     }
     v
 }
@@ -329,10 +331,17 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             let (name, value) = (f("name"), f("value"));
             let qty = f("qty").parse::<u32>().unwrap_or(0);
             let spins = f("spins").parse::<u32>().unwrap_or(1).clamp(1, 5);
+            let suspense = if f("suspense").is_empty() { "" } else { "on" };
             if !name.is_empty() && qty > 0 && !prizes().iter().any(|p| p[0] == name) {
                 append(
                     PRIZES,
-                    &[&name, &qty.to_string(), &value, &spins.to_string()],
+                    &[
+                        &name,
+                        &qty.to_string(),
+                        &value,
+                        &spins.to_string(),
+                        suspense,
+                    ],
                 )?;
             }
             req.respond(Response::empty(204))
@@ -349,6 +358,18 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     all.swap(i, j);
                     write_all(PRIZES, &all)?;
                 }
+            }
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/prize/suspense") if local => {
+            let mut all = prizes();
+            if let Some(p) = all.iter_mut().find(|p| p[0] == f("name")) {
+                p[4] = if p[4] == "on" {
+                    String::new()
+                } else {
+                    "on".into()
+                };
+                write_all(PRIZES, &all)?;
             }
             req.respond(Response::empty(204))
         }
@@ -683,11 +704,12 @@ fn state_json() -> String {
                 .map(|w| format!("{{\"id\":{},\"name\":{}}}", js(&w[2]), js(&name_of(&w[2]))))
                 .collect();
             format!(
-                "{{\"name\":{},\"qty\":{},\"value\":{},\"spins\":{},\"winners\":[{}]}}",
+                "{{\"name\":{},\"qty\":{},\"value\":{},\"spins\":{},\"suspense\":{},\"winners\":[{}]}}",
                 js(&p[0]),
                 p[1].parse::<u32>().unwrap_or(0),
                 js(&p[2]),
                 p[3].parse::<u32>().unwrap_or(1),
+                p[4] == "on",
                 ws.join(",")
             )
         })
