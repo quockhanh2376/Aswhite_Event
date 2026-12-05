@@ -355,7 +355,7 @@ body.spinning .rim .bezel{animation:none}
     <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music (file below)</option></select></label>
     <label>My music file (MP3, max 40 MB)<input id="musicFile" type="file" accept="audio/*"></label></div>
     <div id="musicInfo" class="rule"></div>
-    <label class="check"><input type="checkbox" id="cheerInput"> 👏 Fanfare and applause when someone wins</label>
+    <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
     <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascot presses Spin and cheers winners</label>
     <label>Mascot phrases (one per line, Vietnamese or English)<textarea id="phrasesInput"></textarea></label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
@@ -800,17 +800,13 @@ function setMusic(on, t) {
 // Winner: fanfare + applause, then the background music comes back.
 function celebrate(final) {
   if (!cheerOn) return;
-  const a = ctx(), t0 = a.currentTime + 0.05;
-  stopMusic();
-  [[523, 0], [659, 0.15], [784, 0.3], [1047, 0.45], [784, 0.75], [1047, 0.9]].forEach(([f, d]) => {
-    tone(f, t0 + d, d > 0.8 ? 1.2 : 0.3, 0.08, 'sawtooth'); tone(f / 2, t0 + d, 0.3, 0.05, 'square');
-  });
-  // Applause from the bundled file, after the fanfare; music returns when it ends.
+  ctx(); stopMusic();
+  // Applause from the bundled file only; music returns when it ends.
   const clap = new Audio('/applause.mp3');
   clap.onended = clap.onerror = () => playMusic();
   // Last prize: loop the applause 3 s longer than the file.
-  if (final) clap.onloadedmetadata = () => { clap.loop = true; setTimeout(() => { clap.pause(); playMusic(); }, (clap.duration + 3) * 1000 + 900); };
-  setTimeout(() => clap.play().catch(playMusic), 900);
+  if (final) clap.onloadedmetadata = () => { clap.loop = true; setTimeout(() => { clap.pause(); playMusic(); }, (clap.duration + 3) * 1000); };
+  clap.play().catch(playMusic);
 }
 // Last prize: full-screen lightning flashes with thunder.
 function storm() {
