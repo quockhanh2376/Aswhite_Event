@@ -113,6 +113,19 @@ fn add_test_staff() -> std::io::Result<()> {
 }
 
 /// Drops test staff and any draw results that point at them.
+/// Remove a mistyped registration (and its phone's login) so the person can register again.
+fn delete_person(id: &str) -> std::io::Result<()> {
+    for (file, col) in [(PEOPLE, 1), (ABSENT, 2), (TOKENS, 1)] {
+        let cols = if file == TOKENS { 2 } else { 3 };
+        let rows: Vec<Row> = read(file, cols)
+            .into_iter()
+            .filter(|r| r[col] != id)
+            .collect();
+        write_all(file, &rows)?;
+    }
+    Ok(())
+}
+
 fn remove_test_staff() -> std::io::Result<()> {
     for (file, col) in [(PEOPLE, 1), (WINNERS, 2), (ABSENT, 2)] {
         let rows: Vec<Row> = read(file, 3)
@@ -319,6 +332,19 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     &phrases(&field(&body, "phrases").unwrap_or_default()),
                 ),
             ])?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/person/delete") if local => {
+            let id = f("id");
+            if read(WINNERS, 3).iter().any(|w| w[2] == id) {
+                return req.respond(
+                    Response::from_string(format!(
+                        "{id} has already won a prize and cannot be deleted."
+                    ))
+                    .with_status_code(409),
+                );
+            }
+            delete_person(&id)?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/test-staff") if local => {

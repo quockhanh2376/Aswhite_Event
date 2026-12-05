@@ -97,6 +97,7 @@ tr.nextrow td{background:#e0f2fe}
 .list:hover{overflow-y:auto}
 #rows td{font-size:13px}
 #rows td.sid{font-weight:800}
+#rows .del{opacity:.35}#rows tr:hover .del{opacity:1;color:#dc2626}
 #rows tr:nth-child(even) td{background:#fbfcff}
 #rows tr.win td{background:#fb923c;color:#fff;font-weight:800}
 #rows tr.away td{color:#a3abc2;text-decoration:line-through;opacity:.6}
@@ -327,7 +328,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
         <div class="card-head h-blue"><div class="t">👥 Registered Staff</div><span class="total-pill">Remaining: <b id="count">0</b></span></div>
         <div class="list-wrap">
           <div class="welcome" id="welcome"></div>
-          <div class="list" id="list"><table class="tbl"><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th></tr></thead><tbody id="rows"></tbody></table></div>
+          <div class="list" id="list"><table class="tbl"><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
         </div>
       </div>
       <div class="card">
@@ -472,7 +473,7 @@ function renderList(fresh) {
   const people = listPeople();
   const row = (p, i) => {
     const cls = [p.absent ? 'away' : p.prizes.length ? 'win' : '', fresh.has(p.id) ? 'fresh' : ''].join(' ');
-    return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td></tr>`;
+    return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td>${p.prizes.length ? '' : `<button class="mini del" title="Delete this registration (typed wrong) so they can register again" onclick="delPerson('${esc(p.id)}')">✕</button>`}</td></tr>`;
   };
   const html = people.map(row).join('');
   // Everyone not yet a winner is still in the draw.
@@ -483,6 +484,13 @@ function renderList(fresh) {
   if (list.scrollHeight > list.clientHeight + 4) $('rows').innerHTML = html + html.replace(/class="([^"]*)fresh/g, 'class="$1');
 }
 
+async function delPerson(id) {
+  const p = state.people.find(x => x.id === id);
+  if (!p || !confirm(`Delete ${p.id} – ${p.name}?\nThey can scan the QR code and register again.`)) return;
+  const r = await fetch('/person/delete', {method: 'POST', body: new URLSearchParams({id})});
+  if (!r.ok) alert(await r.text());
+  load(true);
+}
 function renderPrizes() {
   const sel = $('prize'), cur = sel.value, next = nextPrize();
   $('prizeRows').innerHTML = state.prizes.map((p, i) => {
