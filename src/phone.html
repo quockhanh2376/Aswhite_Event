@@ -106,7 +106,7 @@ let st = null;
 })();
 
 async function load() {
-  try { st = await (await fetch('/me', {cache: 'no-store'})).json(); } catch { return; }
+  try { st = JSON.parse((await (await fetch('/me', {cache: 'no-store'})).text()).normalize('NFC')); } catch { return; }
   $('title').textContent = st.title; document.title = st.title + ' – Lucky Draw';
   $('count').textContent = st.count;
   $('regCard').hidden = !!st.me || !st.open;
@@ -135,7 +135,7 @@ $('form').onsubmit = async e => {
   e.preventDefault();
   $('submit').disabled = true; $('err').textContent = '';
   try {
-    const r = await (await fetch('/submit', {method: 'POST', body: new URLSearchParams(new FormData(e.target))})).json();
+    const r = await (await fetch('/submit', {method: 'POST', body: new URLSearchParams([...new FormData(e.target)].map(([k, v]) => [k, v.normalize('NFC')]))})).json();
     if (!r.ok) $('err').textContent = r.msg;
   } catch { $('err').textContent = 'Connection problem. Please check the Wi-Fi and try again.'; }
   $('submit').disabled = false; load();

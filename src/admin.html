@@ -384,12 +384,16 @@ let state = {people: [], prizes: []}, lastJson = '', known = null, order = null,
 // Wheel slices show staff names; the winner (picked by the server) is placed on one slice.
 const COLORS = ['#9333EA','#EC4899','#EF4444','#F97316','#EAB308','#65A30D','#10B981','#06B6D4','#0284C7','#2563EB','#4F46E5','#7C3AED'];
 let slices = [];
-// The wheel holds the whole list, in list order: one slice per person.
+// Vietnamese typed as combining accents (NFD) shows broken in some fonts: store and show NFC.
+const nfc = o => new URLSearchParams([...new URLSearchParams(o)].map(([k, v]) => [k, v.normalize('NFC')]));
+// The wheel shows 20 random staff for show; the real draw (on the server) is from the whole list.
 let sliceIds = [];
-function wheelFromList() {
-  const ps = listPeople();
-  if (!ps.length) return drawWheel(Array(12).fill('🎁'), []);
-  drawWheel(ps.map(p => p.name), ps.map(p => p.id));
+function wheelFromList(winner) {
+  const pool = state.people.filter(p => !p.prizes.length);
+  if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
+  const pick = [...pool].sort(() => Math.random() - 0.5).slice(0, 20);
+  if (winner && !pick.some(p => p.id === winner.id)) pick[Math.floor(Math.random() * pick.length)] = winner;
+  drawWheel(pick.map(p => p.name), pick.map(p => p.id));
 }
 function drawWheel(names, ids) {
   slices = names; sliceIds = ids;
@@ -414,7 +418,7 @@ async function load(force) {
   try {
     const r = await fetch('/state'), text = await r.text();
     if (text === lastJson && !force) return;
-    lastJson = text; state = JSON.parse(text);
+    lastJson = text; state = JSON.parse(text.normalize('NFC'));
   } catch { return; }
   $('title').textContent = state.title; document.title = state.title;
   document.body.classList.toggle('custom', !!state.bg);
@@ -424,7 +428,8 @@ async function load(force) {
   known = ids;
   if (order) order = order.filter(id => ids.has(id)).concat(state.people.map(p => p.id).filter(id => !order.includes(id)));
   // While the wheel turns, keep the winner hidden; load(true) runs once it stops.
-  if (!spinning) { renderList(new Set(fresh.map(p => p.id))); renderPrizes(); wheelFromList(); }
+  if (!spinning) { renderList(new Set(fresh.map(p => p.id))); renderPrizes(); }
+  if (!spinning && !sliceIds.length) wheelFromList();
   fresh.forEach(welcome);
   renderReg();
   // A winner pressed Spin on their phone.
@@ -531,7 +536,7 @@ async function spin() {
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
   const [prize, id, name] = text.split('\t');
-  wheelFromList();
+  wheelFromList({id, name});
   const at = Math.max(0, sliceIds.indexOf(id));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
   for (let k = 1; k < p.spins; k++) {
@@ -608,7 +613,7 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   hide('settings'); load(true);
@@ -681,7 +686,7 @@ async function toggleReg() {
 
 $('prizeForm').onsubmit = async e => {
   e.preventDefault();
-  await fetch('/prize', {method: 'POST', body: new URLSearchParams(new FormData(e.target))});
+  await fetch('/prize', {method: 'POST', body: nfc(new FormData(e.target))});
   e.target.reset(); load(true);
 };
 
