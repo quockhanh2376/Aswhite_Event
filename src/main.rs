@@ -225,8 +225,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             return req.respond(Response::empty(204));
         }
         let data = fs::read(path(file)).unwrap_or_default();
-        return req
-            .respond(Response::from_data(data).with_header(hdr("Cache-Control", "no-cache")));
+        return send_bytes(req, &data);
     }
     let mut body = String::new();
     if *req.method() == Method::Post {
@@ -292,8 +291,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     .with_header(hdr("Cache-Control", "no-cache")),
             )
         }
-        (Method::Get, "/applause.mp3") if local => req
-            .respond(Response::from_data(APPLAUSE).with_header(hdr("Content-Type", "audio/mpeg"))),
+        (Method::Get, "/applause.mp3") if local => send_bytes(req, APPLAUSE),
         (Method::Get, "/admin") if local => req.respond(html(&admin_page())),
         (Method::Get, "/state") if local => req.respond(json(state_json())),
         (Method::Post, "/settings") if local => {
@@ -768,6 +766,40 @@ fn url_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Bytes with HTTP Range support: browsers need it to loop and seek audio.
+fn send_bytes(req: Request, data: &[u8]) -> std::io::Result<()> {
+    let range = req
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("Range"))
+        .and_then(|h| byte_range(h.value.as_str(), data.len()));
+    let res = match range {
+        Some((a, b)) => Response::from_data(data[a..=b].to_vec())
+            .with_status_code(206)
+            .with_header(hdr(
+                "Content-Range",
+                &format!("bytes {a}-{b}/{}", data.len()),
+            )),
+        None => Response::from_data(data.to_vec()),
+    };
+    req.respond(
+        res.with_header(hdr("Accept-Ranges", "bytes"))
+            .with_header(hdr("Cache-Control", "no-cache")),
+    )
+}
+
+/// `bytes=a-b` / `bytes=a-` → inclusive byte range within `len`.
+fn byte_range(v: &str, len: usize) -> Option<(usize, usize)> {
+    let (a, b) = v.strip_prefix("bytes=")?.split_once('-')?;
+    let a: usize = a.trim().parse().ok()?;
+    let b = b
+        .trim()
+        .parse()
+        .unwrap_or(len.checked_sub(1)?)
+        .min(len.checked_sub(1)?);
+    (a <= b).then_some((a, b))
+}
+
 /// Modified time, a cache-buster for uploaded files; 0 = no file.
 fn mtime(file: &str) -> u64 {
     fs::metadata(path(file))
@@ -804,6 +836,15 @@ const APPLAUSE: &[u8] = include_bytes!("applause.mp3");
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ranges() {
+        assert_eq!(byte_range("bytes=0-", 10), Some((0, 9)));
+        assert_eq!(byte_range("bytes=2-4", 10), Some((2, 4)));
+        assert_eq!(byte_range("bytes=5-99", 10), Some((5, 9)));
+        assert_eq!(byte_range("bytes=12-", 10), None);
+        assert_eq!(byte_range("bytes=0-", 0), None);
+    }
 
     #[test]
     fn phrases_one_line() {

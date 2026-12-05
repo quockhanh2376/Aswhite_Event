@@ -163,30 +163,30 @@ body.spinning .rim .bezel{animation:none}
 .test{background:linear-gradient(180deg,#f59e0b,#b45309)}
 .danger{background:linear-gradient(180deg,#ff4b4b,#c91818)}
 #mlayer{position:fixed;left:50%;top:50%;width:1600px;height:900px;margin:-450px 0 0 -800px;z-index:105;pointer-events:none}
-#mascot{position:absolute;left:40px;bottom:0;width:92px;height:108px}
-#mascot .mbody{display:block;overflow:visible}
-#mascot.left .mbody{transform:scaleX(-1)}
-#mascot .leg{transform-origin:50% 78%;transform-box:view-box}
-#mascot.walk .legL{animation:step .35s infinite alternate}
-#mascot.walk .legR{animation:step .35s infinite alternate-reverse}
+.mascot{position:absolute;left:40px;bottom:0}
+.mascot .mbody{display:block;overflow:visible}
+.mascot.left .mbody{transform:scaleX(-1)}
+.mascot .leg{transform-origin:50% 78%;transform-box:view-box}
+.mascot.walk .legL{animation:step .35s infinite alternate}
+.mascot.walk .legR{animation:step .35s infinite alternate-reverse}
 @keyframes step{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
-#mascot.walk .mbody{animation:bob .35s infinite alternate}
+.mascot.walk .mbody{animation:bob .35s infinite alternate}
 @keyframes bob{0%{translate:0 0;rotate:-6deg}100%{translate:0 -9px;rotate:6deg}}
-#mascot.yeah .mbody{animation:yeah .9s ease-out}
+.mascot.yeah .mbody{animation:yeah .9s ease-out}
 @keyframes yeah{0%,100%{translate:0 0;scale:1}20%{scale:1.1 .85}50%{translate:0 -70px;rotate:360deg;scale:1}80%{scale:1.1 .9}}
-#mascot.yeah .armL{transform:rotate(-80deg)}#mascot.yeah .armR{transform:rotate(80deg)}
-#mascot .arm{transform-box:fill-box}
-#mascot .armL{transform-origin:100% 50%}#mascot .armR{transform-origin:0 50%}
-#mascot.press .mbody{transform-origin:50% 100%;transform:rotate(14deg) scaleY(.88)}
-#mascot.press .armR{transform:rotate(55deg)}
-#mascot.squash .mbody{transform-origin:50% 100%;transform:scale(1.15,.8)}
-#mascot.cheer .mbody{animation:hop .45s infinite}
-#mascot.cheer .armL{animation:clapL .3s infinite alternate}
-#mascot.cheer .armR{animation:clapR .3s infinite alternate}
+.mascot.yeah .armL{transform:rotate(-80deg)}.mascot.yeah .armR{transform:rotate(80deg)}
+.mascot .arm{transform-box:fill-box}
+.mascot .armL{transform-origin:100% 50%}.mascot .armR{transform-origin:0 50%}
+.mascot.press .mbody{transform-origin:50% 100%;transform:rotate(14deg) scaleY(.88)}
+.mascot.press .armR{transform:rotate(55deg)}
+.mascot.squash .mbody{transform-origin:50% 100%;transform:scale(1.15,.8)}
+.mascot.cheer .mbody{animation:hop .45s infinite}
+.mascot.cheer .armL{animation:clapL .3s infinite alternate}
+.mascot.cheer .armR{animation:clapR .3s infinite alternate}
 @keyframes hop{50%{translate:0 -22px}}
 @keyframes clapL{from{transform:rotate(-20deg)}to{transform:rotate(-70deg)}}
 @keyframes clapR{from{transform:rotate(20deg)}to{transform:rotate(70deg)}}
-.bubble{position:absolute;bottom:118px;left:50%;transform:translateX(-50%) scale(0);transform-origin:50% 100%;background:#fff;color:#1e1b4b;font-weight:800;font-size:17px;padding:10px 16px;border-radius:18px;border:3px solid #facc15;box-shadow:0 6px 16px rgba(0,0,0,.35);white-space:nowrap;transition:transform .25s}
+.bubble{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%) scale(0);transform-origin:50% 100%;background:#fff;color:#1e1b4b;font-weight:800;font-size:17px;padding:10px 16px;border-radius:18px;border:3px solid #facc15;box-shadow:0 6px 16px rgba(0,0,0,.35);white-space:nowrap;transition:transform .25s}
 .bubble.show{transform:translateX(-50%) scale(1)}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:#facc15;border-bottom:0}
 .bubble.big{font-size:24px;padding:14px 22px;background:linear-gradient(180deg,#fffdf5,#fff3c4)}
@@ -316,8 +316,8 @@ body.spinning .rim .bezel{animation:none}
 
 <div id="storm"></div>
 <div id="mlayer">
-  <div id="mascot" hidden>
-    <div class="bubble" id="bubble"></div>
+  <div class="mascot" id="mascot" hidden>
+    <div class="bubble"></div>
     <svg class="mbody" width="92" height="108" viewBox="0 0 92 108">
       <g class="leg legL"><rect x="28" y="80" width="10" height="22" rx="4" fill="#7c2d12"/><ellipse cx="31" cy="103" rx="10" ry="5" fill="#3b0764"/></g>
       <g class="leg legR"><rect x="54" y="80" width="10" height="22" rx="4" fill="#7c2d12"/><ellipse cx="61" cy="103" rx="10" ry="5" fill="#3b0764"/></g>
@@ -356,7 +356,7 @@ body.spinning .rim .bezel{animation:none}
     <label>My music file (MP3, max 40 MB)<input id="musicFile" type="file" accept="audio/*"></label></div>
     <div id="musicInfo" class="rule"></div>
     <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
-    <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascot presses Spin and cheers winners</label>
+    <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascots press Spin and cheer winners</label>
     <label>Mascot phrases (one per line, Vietnamese or English)<textarea id="phrasesInput"></textarea></label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
       <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
@@ -513,7 +513,7 @@ async function spin() {
   requestAnimationFrame(follow); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
-  if (!res.ok) { M.busy = false; spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
+  if (!res.ok) { MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
   const [prize, id, name] = text.split('\t');
   drawWheel(sample(12, name));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
@@ -679,82 +679,97 @@ addEventListener('resize', fit); fit();
 const DEFAULT_PHRASES = ['Chúc mọi người may mắn! 🍀', 'Good luck everyone! 🎉', 'Ai sẽ là người may mắn tiếp theo? 🤔', 'Who wants an iPhone? 📱', 'Hôm nay là ngày của bạn! ✨', 'Keep smiling! 😄', 'Quà to đang chờ đó nha! 🎁', 'Fingers crossed! 🤞'];
 const phraseList = () => state.phrases ? state.phrases.split('|') : DEFAULT_PHRASES;
 const pick1 = a => a[Math.floor(Math.random() * a.length)];
-const M = {x: 40, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, bubbleTimer: 0};
-const mascotOn = () => state.mascot && !$('mascot').hidden;
-function say(text, ms, big) {
-  const b = $('bubble'); b.textContent = text; b.classList.toggle('big', !!big); b.classList.add('show');
-  clearTimeout(M.bubbleTimer); M.bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
+// Three gift boxes (normal, big, small) roam the screen, chat, press Spin and cheer.
+const TPL = $('mascot');
+const MS = [[1, 0], [1.35, 200], [0.7, 90]].map(([s, hue], i) => {
+  const el = i ? TPL.cloneNode(true) : TPL;
+  if (i) { el.removeAttribute('id'); $('mlayer').appendChild(el); }
+  const svg = el.querySelector('svg'); svg.setAttribute('width', 92 * s); svg.setAttribute('height', 108 * s);
+  svg.style.filter = hue ? `hue-rotate(${hue}deg)` : '';
+  return {el, s, bubble: el.querySelector('.bubble'), x: 100 + i * 500, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, timer: 0};
+});
+const mascotOn = () => !!state.mascot;
+function say(m, text, ms, big) {
+  const b = m.bubble; b.textContent = text; b.classList.toggle('big', !!big); b.classList.add('show');
+  clearTimeout(m.timer); m.timer = setTimeout(() => b.classList.remove('show'), ms);
 }
-function act(cls, ms) { const m = $('mascot'); m.classList.add(cls); setTimeout(() => m.classList.remove(cls), ms); }
-// Roams the whole screen: picks a random spot, walks there, rests, maybe does a trick.
+function act(m, cls, ms) { m.el.classList.add(cls); setTimeout(() => m.el.classList.remove(cls), ms); }
+// Each picks a random spot, walks there, rests, maybe does a trick.
 (function walk() {
-  const m = $('mascot'), now = performance.now();
-  m.hidden = !state.mascot;
-  let moving = false;
-  if (!m.hidden && (M.target || !M.busy && now > M.rest)) {
-    if (!M.target && !M.goal) M.goal = {x: 10 + Math.random() * 1480, y: Math.random() * 680};
-    const g = M.target || M.goal, speed = M.target ? 11 : 1.8;
-    const dx = g.x - M.x, dy = g.y - M.y, dist = Math.hypot(dx, dy);
-    if (dist <= speed) {
-      M.x = g.x; M.y = g.y;
-      if (M.target) { M.target = null; const f = M.done; M.done = null; f && f(); }
-      else {
-        M.goal = null; M.rest = now + Math.random() * 2500;
-        const r = Math.random();
-        if (r < 0.15) act('yeah', 900);
-        else if (r < 0.3) act('cheer', 1500);
-        else if (r < 0.45) { M.dir = -M.dir; setTimeout(() => M.dir = -M.dir, 600); }
+  const now = performance.now();
+  for (const m of MS) {
+    const el = m.el; el.hidden = !state.mascot;
+    let moving = false;
+    if (!el.hidden && (m.target || !m.busy && now > m.rest)) {
+      if (!m.target && !m.goal) m.goal = {x: 10 + Math.random() * 1480, y: Math.random() * 680};
+      const g = m.target || m.goal, speed = m.target ? 11 : 1.8 / Math.sqrt(m.s);
+      const dx = g.x - m.x, dy = g.y - m.y, dist = Math.hypot(dx, dy);
+      if (dist <= speed) {
+        m.x = g.x; m.y = g.y;
+        if (m.target) { m.target = null; const f = m.done; m.done = null; f && f(); }
+        else {
+          m.goal = null; m.rest = now + Math.random() * 2500;
+          const r = Math.random();
+          if (r < 0.15) act(m, 'yeah', 900);
+          else if (r < 0.3) act(m, 'cheer', 1500);
+          else if (r < 0.45) { m.dir = -m.dir; setTimeout(() => m.dir = -m.dir, 600); }
+        }
+      } else {
+        m.x += dx / dist * speed; m.y += dy / dist * speed; moving = true;
+        if (Math.abs(dx) > 1) m.dir = Math.sign(dx);
       }
-    } else {
-      M.x += dx / dist * speed; M.y += dy / dist * speed; moving = true;
-      if (Math.abs(dx) > 1) M.dir = Math.sign(dx);
     }
+    el.classList.toggle('left', m.dir < 0);
+    el.classList.toggle('walk', moving);
+    el.style.left = m.x + 'px';
+    if (moving || !m.busy) el.style.bottom = m.y + 'px';
   }
-  m.classList.toggle('left', M.dir < 0);
-  m.classList.toggle('walk', moving);
-  m.style.left = M.x + 'px';
-  if (moving || !M.busy) m.style.bottom = M.y + 'px';
   requestAnimationFrame(walk);
 })();
 setInterval(() => {
-  if (!mascotOn() || M.busy || Math.random() < 0.4) return;
-  const won = state.prizes.some(p => p.winners.length);
+  if (!mascotOn()) return;
+  const free = MS.filter(m => !m.busy && !m.bubble.classList.contains('show'));
+  if (!free.length || Math.random() < 0.3) return;
+  const m = pick1(free), won = state.prizes.some(p => p.winners.length);
   if (won && Math.random() < 0.35) {
-    // Now and then: a big jump cheering the winners so far.
-    act('yeah', 900);
-    say(pick1(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']), 3500, true);
-  } else say(pick1(phraseList()), 3500);
-}, 6000);
-const runTo = (x, y = 0) => new Promise(r => { M.target = {x, y}; M.done = r; });
+    act(m, 'yeah', 900);
+    say(m, pick1(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']), 3500, true);
+  } else say(m, pick1(phraseList()), 3500);
+}, 2500);
+const runTo = (m, x, y = 0) => new Promise(r => { m.target = {x, y}; m.done = r; });
+// A random box runs over and presses Spin (by hand or by jumping on it).
 async function mascotPress() {
   if (!mascotOn()) return;
-  M.busy = true; $('bubble').classList.remove('show');
+  MS.forEach(m => { m.busy = true; m.bubble.classList.remove('show'); });
+  const m = pick1(MS), el = m.el, w = 92 * m.s;
   const sr = $('stage').getBoundingClientRect(), k = sr.width / 1600, br = $('spin').getBoundingClientRect();
   const left = (br.left - sr.left) / k, center = (br.left + br.width / 2 - sr.left) / k, top = (sr.bottom - br.top) / k;
-  const m = $('mascot');
+  // The others gather to watch.
+  MS.filter(o => o !== m).forEach((o, i) => runTo(o, i ? (br.right - sr.left) / k + 30 : left - 120 - 92 * o.s, 0));
   if (Math.random() < 0.5) {
-    await runTo(left - 80); M.dir = 1; m.classList.remove('left');
-    m.classList.add('press'); await wait(350); $('spin').classList.add('pressed'); await wait(300);
-    $('spin').classList.remove('pressed'); m.classList.remove('press');
+    await runTo(m, left - w + 10); m.dir = 1;
+    el.classList.add('press'); await wait(350); $('spin').classList.add('pressed'); await wait(300);
+    $('spin').classList.remove('pressed'); el.classList.remove('press');
   } else {
-    await runTo(center - 46);
-    m.style.transition = 'bottom .35s cubic-bezier(.3,1.6,.6,1)';
-    m.style.bottom = (top + 70) + 'px'; await wait(380);
-    m.style.bottom = (top - 18) + 'px'; await wait(260);
-    m.classList.add('squash'); $('spin').classList.add('pressed'); await wait(280);
-    m.classList.remove('squash'); $('spin').classList.remove('pressed');
-    m.style.bottom = '0px'; await wait(380);
-    m.style.transition = '';
+    await runTo(m, center - w / 2);
+    el.style.transition = 'bottom .35s cubic-bezier(.3,1.6,.6,1)';
+    el.style.bottom = (top + 70) + 'px'; await wait(380);
+    el.style.bottom = (top - 18 * m.s) + 'px'; await wait(260);
+    el.classList.add('squash'); $('spin').classList.add('pressed'); await wait(280);
+    el.classList.remove('squash'); $('spin').classList.remove('pressed');
+    el.style.bottom = '0px'; await wait(380);
+    el.style.transition = '';
   }
-  // Step aside and watch the wheel; mascotCheer() releases it.
-  runTo((br.right - sr.left) / k + 20);
+  runTo(m, center - w / 2 + 60);
 }
 async function mascotCheer(name, prize) {
   if (!mascotOn()) return;
-  const m = $('mascot'); M.busy = true;
-  await runTo(754); m.classList.add('cheer');
-  say(Math.random() < 0.5 ? `🎉 Chúc mừng ${name} trúng ${prize}!` : `🎉 Congratulations ${name}! You won ${prize}!`, 6000, true);
-  setTimeout(() => { m.classList.remove('cheer'); M.busy = false; }, 6000);
+  MS.forEach(m => m.busy = true);
+  await Promise.all(MS.map((m, i) => runTo(m, 640 + i * 130, 0)));
+  MS.forEach(m => m.el.classList.add('cheer'));
+  say(MS[0], Math.random() < 0.5 ? `🎉 Chúc mừng ${name} trúng ${prize}!` : `🎉 Congratulations ${name}! You won ${prize}!`, 6000, true);
+  setTimeout(() => say(pick1(MS.slice(1)), pick1(['Yeahhhh! 🎉', 'Hoan hô! 👏', 'Woohoo! 🥳']), 3000), 1200);
+  setTimeout(() => MS.forEach(m => { m.el.classList.remove('cheer'); m.busy = false; }), 6000);
 }
 
 // Sound: three built-in tunes (made with Web Audio, no files), or the organiser's own file.
