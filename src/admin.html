@@ -190,7 +190,7 @@ body.spinning .rim .bezel{animation:none}
 .bubble.show{transform:translateX(-50%) scale(1)}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:#facc15;border-bottom:0}
 .bubble.big{font-size:24px;padding:14px 22px;background:linear-gradient(180deg,#fffdf5,#fff3c4)}
-#spin.pressed{transform:translateY(6px) scale(.97)}
+.b-shuffle.pressed,#spin.pressed{transform:translateY(6px) scale(.97)}
 .form{max-height:92vh;overflow:auto}
 .form textarea{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;font-size:14px;border:1.5px solid #cbd7f7;border-radius:9px;min-height:6.5em}
 #storm{position:fixed;inset:0;z-index:104;pointer-events:none;opacity:0}
@@ -751,6 +751,13 @@ async function mascotPress() {
   const left = (br.left - sr.left) / k, center = (br.left + br.width / 2 - sr.left) / k, top = (sr.bottom - br.top) / k;
   // The others gather to watch.
   MS.filter(o => o !== m).forEach((o, i) => runTo(o, i ? (br.right - sr.left) / k + 30 : left - 120 - 92 * o.s, 0));
+  // First a random 1–3 presses on Shuffle, then over to Spin.
+  const sh = document.querySelector('.b-shuffle').getBoundingClientRect();
+  await runTo(m, (sh.left - sr.left) / k - w + 10); m.dir = 1;
+  for (let n = 1 + Math.floor(Math.random() * 3); n > 0; n--) {
+    el.classList.add('press'); await wait(300); document.querySelector('.b-shuffle').classList.add('pressed'); shuffle();
+    await wait(250); document.querySelector('.b-shuffle').classList.remove('pressed'); el.classList.remove('press'); await wait(250);
+  }
   if (Math.random() < 0.5) {
     await runTo(m, left - w + 10); m.dir = 1;
     el.classList.add('press'); await wait(350); $('spin').classList.add('pressed'); await wait(300);
