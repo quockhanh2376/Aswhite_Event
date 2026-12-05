@@ -264,7 +264,7 @@ body.spinning .rim .bezel{animation:none}
         <div class="card-head h-blue"><div class="t">👥 Registered Staff</div><span class="total-pill">Total: <b id="count">0</b></span></div>
         <div class="list-wrap">
           <div class="welcome" id="welcome"></div>
-          <div class="list" id="list"><table class="tbl"><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th><th>Prize</th></tr></thead><tbody id="rows"></tbody></table></div>
+          <div class="list" id="list"><table class="tbl"><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th></tr></thead><tbody id="rows"></tbody></table></div>
         </div>
       </div>
       <div class="card">
@@ -362,11 +362,9 @@ async function load(force) {
 function renderList(fresh) {
   const byId = Object.fromEntries(state.people.map(p => [p.id, p]));
   const people = order ? order.map(id => byId[id]) : [...state.people].reverse();
-  const firstPrize = state.prizes[0] && state.prizes[0].name;
   const row = (p, i) => {
-    const badges = p.prizes.map(z => `<span class="badge ${z === firstPrize ? 'first' : ''}">🏆 ${esc(z)}</span>`).join('') + (p.absent ? '<span class="badge away">Absent</span>' : '');
     const cls = [p.absent ? 'away' : p.prizes.length ? 'win' : '', fresh.has(p.id) ? 'fresh' : ''].join(' ');
-    return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td>${badges}</td></tr>`;
+    return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td></tr>`;
   };
   const html = people.map(row).join('');
   $('count').textContent = state.people.length;
