@@ -676,7 +676,7 @@ addEventListener('resize', fit); fit();
 })();
 
 // Mascot: a gift box that strolls along the bottom, presses Spin and cheers winners.
-const DEFAULT_PHRASES = ['Chúc mọi người may mắn! 🍀', 'Good luck everyone! 🎉', 'Ai sẽ là người may mắn tiếp theo? 🤔', 'Fingers crossed for you! 🤞', 'Big prizes are waiting! 🎁'];
+const DEFAULT_PHRASES = ['Chúc mọi người may mắn! 🍀', 'Good luck everyone! 🎉', 'Ai sẽ là người may mắn tiếp theo? 🤔', 'Today could be your lucky day! ✨', 'Big prizes are waiting! 🎁'];
 // '' = never saved (use the defaults); '-' = saved empty (no random phrases).
 const phraseList = () => state.phrases === '-' ? [] : state.phrases ? state.phrases.split('|') : DEFAULT_PHRASES;
 const pick1 = a => a[Math.floor(Math.random() * a.length)];
