@@ -438,7 +438,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function turnTo(index, extraTurns, secs) {
   const center = (index + 0.5) * 360 / slices.length;
   angle += 360 * extraTurns + ((((-center - angle) % 360) + 360) % 360);
-  $('wheel').style.transition = `transform ${secs}s cubic-bezier(.12,.67,.12,1)`;
+  $('wheel').style.transition = `transform ${secs}s cubic-bezier(.35,.08,.08,1)`;
   $('wheel').style.transform = `rotate(${angle}deg)`;
 }
 async function spin() {
@@ -453,12 +453,12 @@ async function spin() {
   drawWheel(sample(12, name));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
   for (let k = 1; k < p.spins; k++) {
-    turnTo(Math.floor(Math.random() * slices.length), 5, 5);
-    await wait(4200);
+    turnTo(Math.floor(Math.random() * slices.length), 7, 6);
+    await wait(5200);
     $('again').classList.add('show'); await wait(900); $('again').classList.remove('show');
   }
-  turnTo(slices.indexOf(name), 6, 5.5);
-  await wait(5700);
+  turnTo(slices.indexOf(name), 11, 8);
+  await wait(8200);
   spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); await load(true); showNow();
   const wr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
   if (wr) { wr.classList.add('flash'); $('list').scrollTop = wr.offsetTop - $('list').clientHeight / 2; }
