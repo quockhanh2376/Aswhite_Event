@@ -16,6 +16,7 @@ const SETTINGS: &str = "asw-event-settings.txt"; // key, value
 const OLD_TITLE: &str = "asw-event-title.txt"; // title file from earlier versions
 const TOKENS: &str = "asw-event-devices.txt"; // cookie token, staff id (phone that registered)
 const BG: &str = "asw-event-background.img"; // custom admin background image
+const MUSIC: &str = "asw-event-music.audio"; // custom background music
 const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped winners)
 
 type Row = Vec<String>;
@@ -206,20 +207,25 @@ fn open(url: &str) {
 fn handle(mut req: Request) -> std::io::Result<()> {
     let local = req.remote_addr().is_some_and(|a| a.ip().is_loopback());
     let url = req.url().split('?').next().unwrap_or("").to_string();
-    if url == "/background" && local && *req.method() == Method::Post {
-        // Raw image bytes; an empty body removes the custom background.
-        let mut img = Vec::new();
-        req.as_reader().take(15 << 20).read_to_end(&mut img)?;
-        if img.is_empty() {
-            let _ = fs::remove_file(path(BG));
-        } else {
-            fs::write(path(BG), img)?;
+    // Uploads (raw bytes; an empty body removes the file) and their downloads.
+    let file = match url.as_str() {
+        "/background" | "/bg" => Some((BG, 15 << 20)),
+        "/music-upload" | "/music" => Some((MUSIC, 40 << 20)),
+        _ => None,
+    };
+    if let (Some((file, max)), true) = (file, local) {
+        if *req.method() == Method::Post {
+            let mut data = Vec::new();
+            req.as_reader().take(max).read_to_end(&mut data)?;
+            if data.is_empty() {
+                let _ = fs::remove_file(path(file));
+            } else {
+                fs::write(path(file), data)?;
+            }
+            return req.respond(Response::empty(204));
         }
-        return req.respond(Response::empty(204));
-    }
-    if url == "/bg" && local {
-        let img = fs::read(path(BG)).unwrap_or_default();
-        return req.respond(Response::from_data(img).with_header(hdr("Cache-Control", "no-cache")));
+        let data = fs::read(path(file)).unwrap_or_default();
+        return req.respond(Response::from_data(data).with_header(hdr("Cache-Control", "no-cache")));
     }
     let mut body = String::new();
     if *req.method() == Method::Post {
@@ -668,7 +674,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -680,12 +686,8 @@ fn state_json() -> String {
         setting("close_at").parse::<u64>().unwrap_or(0),
         epoch(),
         js(&setting("remote")),
-        // Modified time doubles as a cache-buster for /bg; 0 = default background.
-        fs::metadata(path(BG))
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_secs()),
+        mtime(BG),
+        mtime(MUSIC),
         ppl.join(","),
         prz.join(",")
     )
@@ -744,6 +746,15 @@ fn url_decode(s: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Modified time, a cache-buster for uploaded files; 0 = no file.
+fn mtime(file: &str) -> u64 {
+    fs::metadata(path(file))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs())
 }
 
 /// Mascot phrases: one per line in the form, stored on one line split by `|`.

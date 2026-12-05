@@ -195,7 +195,7 @@ body.spinning .rim .bezel{animation:none}
 .form{text-align:left;font-size:15px;width:min(640px,92vw)}
 .form h2{text-transform:none;color:#1e1b4b}
 .form label{display:block;font-weight:700;margin-top:.8em}
-.form input[type=text],.form input:not([type]),.form input[type=file]{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
+.form input[type=text],.form input:not([type]),.form input[type=file],.form select{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
 .form .two{display:flex;gap:.8em}.form .two label{flex:1}
 .check{display:flex!important;align-items:center;gap:.5em}
 .testbox{background:#fef3c7;border-radius:10px;padding:.7em;margin-top:.9em;display:flex;flex-wrap:wrap;gap:.5em;align-items:center}
@@ -344,6 +344,10 @@ body.spinning .rim .bezel{animation:none}
     <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
     <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
     <label class="check"><input type="checkbox" id="musicInput"> 🎵 Background music</label>
+    <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music (file below)</option></select></label>
+    <label>My music file (MP3, max 40 MB)<input id="musicFile" type="file" accept="audio/*"></label></div>
+    <div id="musicInfo" class="rule"></div>
+    <label class="check"><input type="checkbox" id="cheerInput"> 👏 Fanfare and applause when someone wins</label>
     <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascot presses Spin and cheers winners</label>
     <label>Mascot phrases (one per line, Vietnamese or English)<textarea id="phrasesInput"></textarea></label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
@@ -526,7 +530,7 @@ async function spin() {
     await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})});
     closeResult(); status('Skipped – spin again');
   };
-  $('result').classList.add('show'); confetti(); mascotCheer(name, prize); status('✔ Ready'); load(true);
+  $('result').classList.add('show'); confetti(); mascotCheer(name, prize); celebrate(); status('✔ Ready'); load(true);
 }
 
 function closeResult() { hide('result'); load(true); }
@@ -555,15 +559,19 @@ function fullscreen() {
 function openSettings() {
   $('titleInput').value = state.title; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
-  $('musicInput').checked = musicOn;
+  $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
+  $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
   $('mascotInput').checked = state.mascot;
   $('phrasesInput').value = phraseList().join('\n');
   $('testCount').textContent = state.tests;
   $('settings').classList.add('show'); $('titleInput').focus();
 }
 $('settingsForm').onsubmit = async e => {
-  setMusic($('musicInput').checked);
   e.preventDefault();
+  cheerOn = $('cheerInput').checked;
+  try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
+  if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
+  setMusic($('musicInput').checked, $('trackInput').value);
   await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', phrases: $('phrasesInput').value})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
@@ -716,32 +724,69 @@ async function mascotCheer(name, prize) {
   setTimeout(() => { m.classList.remove('cheer'); M.busy = false; }, 6000);
 }
 
-// Background music: a cheerful loop made with Web Audio (no file needed).
-let musicOn = true, audio = null, musicTimer = null;
-try { musicOn = localStorage.getItem('music') !== 'off'; } catch {}
+// Sound: three built-in tunes (made with Web Audio, no files), or the organiser's own file.
+const TRACKS = [
+  {tempo: 220, wave: 'triangle', notes: [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587], bass: [131, 131, 175, 175, 131, 131, 196, 196]},
+  {tempo: 150, wave: 'square', notes: [659, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 659, 587, 523, 494], bass: [110, 110, 147, 147, 165, 165, 131, 131]},
+  {tempo: 330, wave: 'sine', notes: [392, 494, 587, 494, 440, 523, 659, 523, 392, 494, 587, 784, 740, 587, 494, 440], bass: [98, 98, 131, 131, 110, 110, 147, 147]},
+];
+let musicOn = true, track = '0', cheerOn = true, audio = null, musicTimer = null, customEl = null, playing = false;
+try { musicOn = localStorage.getItem('music') !== 'off'; track = localStorage.getItem('track') || '0'; cheerOn = localStorage.getItem('cheer') !== 'off'; } catch {}
+function ctx() { audio = audio || new AudioContext(); audio.resume(); return audio; }
+function tone(f, t, len, vol, type) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.start(t); o.stop(t + len);
+}
 function playMusic() {
-  if (!musicOn || musicTimer) return;
-  audio = audio || new AudioContext(); audio.resume();
-  const notes = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587];
-  const bass = [131, 131, 175, 175, 131, 131, 196, 196];
+  if (!musicOn || playing) return;
+  playing = true; ctx();
+  if (track === 'custom' && state.music) {
+    customEl = customEl || new Audio();
+    const src = '/music?v=' + state.music;
+    if (!customEl.src.endsWith(src)) customEl.src = src;
+    customEl.loop = true; customEl.volume = 0.6; customEl.play().catch(() => playing = false);
+    return;
+  }
+  const tr = TRACKS[+track] || TRACKS[0], vol = tr.wave === 'square' ? 0.025 : 0.05;
   let step = 0;
-  const tone = (f, t, len, vol, type) => {
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.type = type; o.frequency.value = f; o.connect(g); g.connect(audio.destination);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.start(t); o.stop(t + len);
-  };
   musicTimer = setInterval(() => {
     const t = audio.currentTime + 0.05;
-    tone(notes[step % 16], t, 0.25, 0.05, 'triangle');
-    if (step % 2 === 0) tone(bass[(step / 2) % 8], t, 0.45, 0.06, 'sine');
+    tone(tr.notes[step % 16], t, tr.tempo / 1000 * 1.2, vol, tr.wave);
+    if (step % 2 === 0) tone(tr.bass[(step / 2) % 8], t, tr.tempo / 1000 * 2, 0.06, 'sine');
     step++;
-  }, 220);
+  }, tr.tempo);
 }
-function setMusic(on) {
-  musicOn = on;
-  try { localStorage.setItem('music', on ? 'on' : 'off'); } catch {}
-  if (on) playMusic(); else { clearInterval(musicTimer); musicTimer = null; }
+function stopMusic() { clearInterval(musicTimer); musicTimer = null; if (customEl) customEl.pause(); playing = false; }
+function setMusic(on, t) {
+  musicOn = on; track = t;
+  try { localStorage.setItem('music', on ? 'on' : 'off'); localStorage.setItem('track', t); } catch {}
+  stopMusic(); playMusic();
+}
+// Winner: fanfare + applause, then the background music comes back.
+function celebrate() {
+  if (!cheerOn) return;
+  const a = ctx(), t0 = a.currentTime + 0.05;
+  stopMusic();
+  [[523, 0], [659, 0.15], [784, 0.3], [1047, 0.45], [784, 0.75], [1047, 0.9]].forEach(([f, d]) => {
+    tone(f, t0 + d, d > 0.8 ? 1.2 : 0.3, 0.08, 'sawtooth'); tone(f / 2, t0 + d, 0.3, 0.05, 'square');
+  });
+  const len = 4.5, buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
+  for (let c = 0; c < 140; c++) {
+    const start = Math.floor((0.3 + Math.random() * (len - 1)) * a.sampleRate), amp = 0.3 + Math.random() * 0.5;
+    for (let i = 0; i < 1800; i++) if (start + i < d.length) d[start + i] += (Math.random() * 2 - 1) * amp * Math.exp(-i / 300);
+  }
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.6;
+  g.gain.setValueAtTime(0.5, t0); g.gain.setValueAtTime(0.5, t0 + len - 1); g.gain.linearRampToValueAtTime(0, t0 + len);
+  src.connect(f); f.connect(g); g.connect(a.destination); src.start(t0);
+  setTimeout(playMusic, 5500);
+}
+async function setMusicFile(file) {
+  if (file && file.size > 40 * 1024 * 1024) return alert('Music file is larger than 40 MB.');
+  await fetch('/music-upload', {method: 'POST', body: file || ''});
+  $('musicFile').value = ''; await load(true); if (customEl) customEl.src = '';
 }
 // Browsers only allow sound after the first click.
 addEventListener('pointerdown', playMusic);
