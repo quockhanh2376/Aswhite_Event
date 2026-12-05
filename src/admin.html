@@ -357,7 +357,7 @@ body.spinning .rim .bezel{animation:none}
     <div id="musicInfo" class="rule"></div>
     <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
     <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascots press Spin and cheer winners</label>
-    <label>Mascot phrases (one per line, Vietnamese or English; leave empty for the default list)<textarea id="phrasesInput"></textarea></label>
+    <label>Mascot phrases (one per line, Vietnamese or English; leave empty for none)<textarea id="phrasesInput"></textarea></label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
       <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
       <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
@@ -581,7 +581,7 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', phrases: $('phrasesInput').value})});
+  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   hide('settings'); load(true);
@@ -676,8 +676,9 @@ addEventListener('resize', fit); fit();
 })();
 
 // Mascot: a gift box that strolls along the bottom, presses Spin and cheers winners.
-const DEFAULT_PHRASES = ['Wishing you smooth work and great results!', 'Best of luck with your current endeavors!', 'Hôm nay là ngày của Bưởi', 'Nhớ chia IT, coi chừng bị cắt mạng', 'Nhớ chia Phương Anh', 'Có quà ngon nhớ đi làm sớm nha!!!', 'Công Đoàn ASW là nhất', 'Nhớ cảm ơn Chủ Tịch Khang thiếu gia', 'Có quà ngon nhớ chia IT team, coi chừng bị mất mạng'];
-const phraseList = () => state.phrases ? state.phrases.split('|') : DEFAULT_PHRASES;
+const DEFAULT_PHRASES = ['Chúc mọi người may mắn! 🍀', 'Good luck everyone! 🎉', 'Ai sẽ là người may mắn tiếp theo? 🤔', 'Fingers crossed for you! 🤞', 'Big prizes are waiting! 🎁'];
+// '' = never saved (use the defaults); '-' = saved empty (no random phrases).
+const phraseList = () => state.phrases === '-' ? [] : state.phrases ? state.phrases.split('|') : DEFAULT_PHRASES;
 const pick1 = a => a[Math.floor(Math.random() * a.length)];
 // Three gift boxes (normal, big, small) roam the screen, chat, press Spin and cheer.
 const TPL = $('mascot');
@@ -739,7 +740,7 @@ setInterval(() => {
   if (won && Math.random() < 0.35) {
     act(m, 'yeah', 900);
     say(m, pick1(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']), 3500, true);
-  } else say(m, pick1(phraseList()), 3500);
+  } else if (phraseList().length) say(m, pick1(phraseList()), 3500);
 }, 2500);
 const runTo = (m, x, y = 0) => new Promise(r => { m.target = {x, y}; m.done = r; });
 // A random box runs over and presses Spin (by hand or by jumping on it).
