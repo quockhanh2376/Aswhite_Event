@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ASW Event</title>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- non-blocking: without internet the page must not wait for Google Fonts -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
@@ -129,7 +129,7 @@ tr.nextrow td{background:#e0f2fe}
 .rim:hover .bezel{animation:wiggle 2.4s ease-in-out infinite}
 body.spinning .rim .bezel{animation:none}
 @keyframes wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(9deg)}75%{transform:rotate(-9deg)}}
-#wheel{width:100%;height:100%;display:block;border-radius:50%}
+#wheel{width:100%;height:100%;display:block;border-radius:50%;will-change:transform}
 .leds{position:absolute;inset:0;border-radius:50%;pointer-events:none}
 .leds i{position:absolute;width:10px;height:10px;border-radius:50%;background:#fffbe6;box-shadow:0 0 8px #fff,0 0 14px #ffd700;transform:translate(-50%,-50%);animation:blink 1.2s infinite alternate}
 .leds i:nth-child(odd){animation-delay:.6s}
@@ -878,9 +878,16 @@ setInterval(() => {
   const m = pick1(free), won = state.prizes.some(p => p.winners.length);
   if (won && Math.random() < 0.35) {
     act(m, 'yeah', 900);
-    say(m, pick1(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']), 3500, true);
-  } else if (phraseList().length) say(m, pick1(phraseList()), 3500);
+    const t = fresh(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']);
+    if (t) say(m, t, 3500, true);
+  } else { const t = fresh(phraseList()); if (t) say(m, t, 3500); }
 }, 2500);
+// A phrase no other mascot is showing right now (null if all are in use), so two never say the same thing at once.
+function fresh(list) {
+  const shown = MS.filter(o => o.bubble.classList.contains('show')).map(o => o.bubble.textContent);
+  const left = list.filter(t => !shown.includes(t));
+  return left.length ? pick1(left) : null;
+}
 // A new target settles the old one, and a run never waits more than 5 s, so no animation can stall a draw.
 const runTo = (m, x, y = 0) => new Promise(r => {
   const prev = m.done; m.target = {x, y}; m.done = r; prev && prev();
