@@ -126,6 +126,26 @@ fn delete_person(id: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Fix a mistyped name or Staff ID; a new ID is carried into winners, absences and the phone login.
+fn edit_person(old: &str, new: &str, name: &str) -> std::io::Result<()> {
+    let mut rows = read(PEOPLE, 3);
+    for r in rows.iter_mut().filter(|r| r[1] == old) {
+        // Keep the optional email column that rides after the name.
+        let email = r[2].split_once('\t').map(|(_, e)| e.to_string());
+        r[1] = new.into();
+        r[2] = email.map_or(name.into(), |e| format!("{name}\t{e}"));
+    }
+    write_all(PEOPLE, &rows)?;
+    for (file, cols, col) in [(WINNERS, 3, 2), (ABSENT, 3, 2), (TOKENS, 2, 1)] {
+        let mut rows = read(file, cols);
+        rows.iter_mut()
+            .filter(|r| r[col] == old)
+            .for_each(|r| r[col] = new.into());
+        write_all(file, &rows)?;
+    }
+    Ok(())
+}
+
 fn remove_test_staff() -> std::io::Result<()> {
     for (file, col) in [(PEOPLE, 1), (WINNERS, 2), (ABSENT, 2)] {
         let rows: Vec<Row> = read(file, 3)
@@ -345,6 +365,28 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 );
             }
             delete_person(&id)?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/person/edit") if local => {
+            let (old, name) = (f("old"), f("name"));
+            let Some(new) = staff_id(&f("id")) else {
+                return req.respond(
+                    Response::from_string("Staff ID must be 3–10 digits, e.g. 083.")
+                        .with_status_code(400),
+                );
+            };
+            if name.is_empty() {
+                return req.respond(
+                    Response::from_string("Full name is required.").with_status_code(400),
+                );
+            }
+            if new != old && people().iter().any(|r| r[1] == new) {
+                return req.respond(
+                    Response::from_string(format!("{new} is already registered by someone else."))
+                        .with_status_code(409),
+                );
+            }
+            edit_person(&old, &new, &name)?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/test-staff") if local => {
