@@ -386,28 +386,28 @@ const COLORS = ['#9333EA','#EC4899','#EF4444','#F97316','#EAB308','#65A30D','#10
 let slices = [];
 // Vietnamese typed as combining accents (NFD) shows broken in some fonts: store and show NFC.
 const nfc = o => new URLSearchParams([...new URLSearchParams(o)].map(([k, v]) => [k, v.normalize('NFC')]));
-// The wheel shows 20 random staff for show; the real draw (on the server) is from the whole list.
-let sliceIds = [];
-function wheelFromList(winner) {
-  const pool = state.people.filter(p => !p.prizes.length);
+// Like wheelofnames.com: every staff member still in the draw gets a slice, in list order,
+// with the name along the radius and the font shrinking to fit the slice.
+let sliceIds = [], holdWheel = false;
+function wheelFromList() {
+  const pool = listPeople().filter(p => !p.prizes.length);
   if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
-  const pick = [...pool].sort(() => Math.random() - 0.5).slice(0, 20);
-  if (winner && !pick.some(p => p.id === winner.id)) pick[Math.floor(Math.random() * pick.length)] = winner;
-  drawWheel(pick.map(p => p.name), pick.map(p => p.id));
+  drawWheel(pool.map(p => p.name), pool.map(p => p.id));
 }
 function drawWheel(names, ids) {
   slices = names; sliceIds = ids;
   const n = slices.length, r = 100, svg = [];
-  // Names fit up to ~40 slices; beyond that the slices are colour only and the list shows the name.
-  const font = n <= 12 ? 7.5 : n <= 24 ? 6 : 4.5, labels = n <= 40;
+  // Font follows the slice width at the rim; below ~1.4 units (≈300+ names) names are unreadable, so colour only.
+  const font = Math.min(7.5, 2 * Math.PI * 95 / n * 0.78), labels = font >= 1.4;
+  const room = 95 - 30, maxChars = Math.max(4, Math.floor(room / (font * 0.56)));
   slices.forEach((name, i) => {
     const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
     const p = a => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
-    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${COLORS[i % COLORS.length]}"${n <= 120 ? ` stroke="rgba(255,255,255,.85)" stroke-width="${n <= 40 ? 1.2 : 0.4}"` : ''}/>`);
+    svg.push(`<path d="M0 0 L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z" fill="${COLORS[i % COLORS.length]}"${n <= 150 ? ` stroke="rgba(255,255,255,.8)" stroke-width="${n <= 40 ? 1.2 : 0.3}"` : ''}/>`);
     if (!labels) return;
     const deg = ((a0 + a1) / 2) * 180 / Math.PI;
-    const label = name.length > 16 ? name.slice(0, 15) + '…' : name;
-    svg.push(`<g transform="rotate(${deg.toFixed(1)})"><text x="62" y="0" font-size="${font}" font-weight="800" font-family="Inter,sans-serif" fill="#fff" text-anchor="middle" dominant-baseline="central" stroke="rgba(0,0,0,.35)" stroke-width=".5" paint-order="stroke">${esc(label)}</text></g>`);
+    const label = name.length > maxChars ? name.slice(0, maxChars - 1) + '…' : name;
+    svg.push(`<text transform="rotate(${deg.toFixed(2)})" x="94" y="0" font-size="${font.toFixed(2)}" font-weight="800" font-family="Inter,sans-serif" fill="#fff" text-anchor="end" dominant-baseline="central"${font > 3 ? ' stroke="rgba(0,0,0,.35)" stroke-width=".4" paint-order="stroke"' : ''}>${esc(label)}</text>`);
   });
   $('wheel').innerHTML = svg.join('');
 }
@@ -429,7 +429,8 @@ async function load(force) {
   if (order) order = order.filter(id => ids.has(id)).concat(state.people.map(p => p.id).filter(id => !order.includes(id)));
   // While the wheel turns, keep the winner hidden; load(true) runs once it stops.
   if (!spinning) { renderList(new Set(fresh.map(p => p.id))); renderPrizes(); }
-  if (!spinning && !sliceIds.length) wheelFromList();
+  // Keep the winner's slice on screen until the popup is closed.
+  if (!spinning && !holdWheel) wheelFromList();
   fresh.forEach(welcome);
   renderReg();
   // A winner pressed Spin on their phone.
@@ -529,14 +530,14 @@ async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
-  spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
+  holdWheel = true; spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
   await mascotPress();
   requestAnimationFrame(follow); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
-  if (!res.ok) { MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
+  if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
   const [prize, id, name] = text.split('\t');
-  wheelFromList({id, name});
+  wheelFromList();
   const at = Math.max(0, sliceIds.indexOf(id));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
   for (let k = 1; k < p.spins; k++) {
@@ -574,7 +575,7 @@ async function spin() {
   $('result').classList.add('show'); confetti(); mascotCheer(name, prize); const final = !nextPrize(); celebrate(final); if (final) storm(); status('✔ Ready'); load(true);
 }
 
-function closeResult() { hide('result'); load(true); }
+function closeResult() { hide('result'); holdWheel = false; load(true); }
 function hide(id) { $(id).classList.remove('show'); }
 function status(t) { $('status').textContent = t; }
 
@@ -642,7 +643,9 @@ function follow() {
   const m = getComputedStyle($('wheel')).transform;
   if (m && m !== 'none') {
     const [a, b] = m.slice(7).split(',').map(Number), deg = Math.atan2(b, a) * 180 / Math.PI;
-    const n = slices.length, id = sliceIds[Math.floor(((-deg % 360) + 360) % 360 / (360 / n)) % n];
+    const n = slices.length, k = Math.floor(((-deg % 360) + 360) % 360 / (360 / n)) % n, id = sliceIds[k];
+    // Big live name under the pointer, readable even when the wheel holds hundreds of names.
+    $('now').innerHTML = `🎯 <b>${esc(slices[k])}</b>`;
     const tr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
     if (tr && !tr.classList.contains('flash')) {
       $('rows').querySelectorAll('.flash').forEach(r => r.classList.remove('flash'));
