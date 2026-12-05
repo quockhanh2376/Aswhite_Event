@@ -388,7 +388,7 @@ let slices = [];
 const nfc = o => new URLSearchParams([...new URLSearchParams(o)].map(([k, v]) => [k, v.normalize('NFC')]));
 // Like wheelofnames.com: every staff member still in the draw gets a slice, in list order,
 // with the name along the radius and the font shrinking to fit the slice.
-let sliceIds = [], holdWheel = false;
+let sliceIds = [], holdWheel = false, turning = false; // turning: the wheel is moving to the winner
 function wheelFromList() {
   const pool = listPeople().filter(p => !p.prizes.length);
   if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
@@ -516,7 +516,7 @@ function shuffle() {
   order = ids; renderList(new Set());
   // Make it visible: list jumps to the top and fades in, the wheel gets new names.
   $('list').scrollTop = 0; $('rows').classList.remove('shuffled'); void $('rows').offsetWidth; $('rows').classList.add('shuffled');
-  if (!spinning) wheelFromList();
+  if (!turning) wheelFromList();
 }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -537,7 +537,7 @@ async function spin() {
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
   const [prize, id, name] = text.split('\t');
-  wheelFromList();
+  wheelFromList(); turning = true;
   const at = Math.max(0, sliceIds.indexOf(id));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
   for (let k = 1; k < p.spins; k++) {
@@ -557,7 +557,7 @@ async function spin() {
     turnTo(at, 11, 8);
     await wait(8200);
   }
-  spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); await load(true); showNow();
+  turning = false; spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); await load(true); showNow();
   const wr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
   if (wr) { wr.classList.add('flash'); $('list').scrollTop = wr.offsetTop - $('list').clientHeight / 2; }
   $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
@@ -789,10 +789,12 @@ async function mascotPress() {
   MS.filter(o => o !== m).forEach((o, i) => runTo(o, i ? (br.right - sr.left) / k + 30 : left - 120 - 92 * o.s, 0));
   // First a random 1–3 presses on Shuffle, then over to Spin.
   const sh = document.querySelector('.b-shuffle').getBoundingClientRect();
-  await runTo(m, (sh.left - sr.left) / k - w + 10); m.dir = 1;
-  for (let n = 1 + Math.floor(Math.random() * 3); n > 0; n--) {
-    el.classList.add('press'); await wait(300); document.querySelector('.b-shuffle').classList.add('pressed'); shuffle();
-    await wait(250); document.querySelector('.b-shuffle').classList.remove('pressed'); el.classList.remove('press'); await wait(250);
+  await runTo(m, (sh.left - sr.left) / k - w + 4); m.dir = 1;
+  const times = 1 + Math.floor(Math.random() * 3);
+  for (let n = 1; n <= times; n++) {
+    say(m, `🔀 Shuffle${times > 1 ? ' ×' + n : ''}!`, 700);
+    el.classList.add('press'); await wait(350); document.querySelector('.b-shuffle').classList.add('pressed'); shuffle();
+    await wait(300); document.querySelector('.b-shuffle').classList.remove('pressed'); el.classList.remove('press'); await wait(450);
   }
   if (Math.random() < 0.5) {
     await runTo(m, left - w + 10); m.dir = 1;
