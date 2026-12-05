@@ -514,7 +514,7 @@ fn xlsx(
     let bold = rust_xlsxwriter::Format::new().set_bold();
     // write_string everywhere: text stays text, never runs as a formula.
     let ws = wb.add_worksheet().set_name("Participants")?;
-    for (c, h) in ["No.", "Time", "Staff ID", "Full Name", "Note"]
+    for (c, h) in ["No.", "Time", "Staff ID", "Full Name", "Working Email", "Note"]
         .iter()
         .enumerate()
     {
@@ -528,14 +528,14 @@ fn xlsx(
         }
         let n = note(winners, absent, &r[1]);
         if !n.is_empty() {
-            ws.write_string(row, 4, n)?;
+            ws.write_string(row, 5, n)?;
         }
     }
-    for (c, w) in [6, 20, 14, 32, 40].iter().enumerate() {
+    for (c, w) in [6, 20, 14, 32, 32, 40].iter().enumerate() {
         ws.set_column_width(c as u16, *w)?;
     }
     let ws = wb.add_worksheet().set_name("Winners")?;
-    for (c, h) in ["Prize", "Value", "Staff ID", "Full Name", "Draw Time"]
+    for (c, h) in ["Prize", "Value", "Staff ID", "Full Name", "Working Email", "Draw Time"]
         .iter()
         .enumerate()
     {
@@ -545,11 +545,11 @@ fn xlsx(
         let row = i as u32 + 1;
         let value = prizes.iter().find(|p| p[0] == w[1]).map_or("", |p| &p[2]);
         let name = people.iter().find(|p| p[1] == w[2]).map_or("", |p| &p[2]);
-        for (c, v) in [&w[1], value, &w[2], name, &w[0]].iter().enumerate() {
+        for (c, v) in [&w[1], value, &w[2], name, "", &w[0]].iter().enumerate() {
             ws.write_string(row, c as u16, *v)?;
         }
     }
-    for (c, w) in [24, 16, 14, 32, 20].iter().enumerate() {
+    for (c, w) in [24, 16, 14, 32, 32, 20].iter().enumerate() {
         ws.set_column_width(c as u16, *w)?;
     }
     wb.save_to_buffer()

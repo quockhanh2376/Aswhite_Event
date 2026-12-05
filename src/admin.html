@@ -289,7 +289,7 @@ body.spinning .rim .bezel{animation:none}
 
     <section class="col">
       <div class="card" style="flex:1">
-        <div class="card-head h-blue"><div class="t">👥 Registered Staff</div><span class="total-pill">Total: <b id="count">0</b></span></div>
+        <div class="card-head h-blue"><div class="t">👥 Registered Staff</div><span class="total-pill">Remaining: <b id="count">0</b></span></div>
         <div class="list-wrap">
           <div class="welcome" id="welcome"></div>
           <div class="list" id="list"><table class="tbl"><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -421,7 +421,8 @@ function renderList(fresh) {
     return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td></tr>`;
   };
   const html = people.map(row).join('');
-  $('count').textContent = state.people.length;
+  // Everyone not yet a winner is still in the draw.
+  $('count').textContent = `${state.people.filter(p => !p.prizes.length).length} / ${state.people.length}`;
   $('rows').innerHTML = html;
   // Duplicate the rows when they overflow so the auto-scroll can loop seamlessly.
   const list = $('list');
