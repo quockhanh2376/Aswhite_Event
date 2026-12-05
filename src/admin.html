@@ -162,6 +162,34 @@ body.spinning .rim .bezel{animation:none}
 .skip{background:linear-gradient(180deg,#7582a3,#525d7a)}
 .test{background:linear-gradient(180deg,#f59e0b,#b45309)}
 .danger{background:linear-gradient(180deg,#ff4b4b,#c91818)}
+#mlayer{position:fixed;left:50%;top:50%;width:1600px;height:900px;margin:-450px 0 0 -800px;z-index:105;pointer-events:none}
+#mascot{position:absolute;left:40px;bottom:0;width:92px;height:108px;transition:bottom .35s cubic-bezier(.3,1.6,.6,1)}
+#mascot .mbody{display:block;overflow:visible}
+#mascot.left .mbody{transform:scaleX(-1)}
+#mascot .leg{transform-origin:50% 78%;transform-box:view-box}
+#mascot.walk .legL{animation:step .35s infinite alternate}
+#mascot.walk .legR{animation:step .35s infinite alternate-reverse}
+@keyframes step{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+#mascot.walk .mbody{animation:bob .35s infinite alternate}
+@keyframes bob{to{translate:0 -4px}}
+#mascot .arm{transform-box:fill-box}
+#mascot .armL{transform-origin:100% 50%}#mascot .armR{transform-origin:0 50%}
+#mascot.press .mbody{transform-origin:50% 100%;transform:rotate(14deg) scaleY(.88)}
+#mascot.press .armR{transform:rotate(55deg)}
+#mascot.squash .mbody{transform-origin:50% 100%;transform:scale(1.15,.8)}
+#mascot.cheer .mbody{animation:hop .45s infinite}
+#mascot.cheer .armL{animation:clapL .3s infinite alternate}
+#mascot.cheer .armR{animation:clapR .3s infinite alternate}
+@keyframes hop{50%{translate:0 -22px}}
+@keyframes clapL{from{transform:rotate(-20deg)}to{transform:rotate(-70deg)}}
+@keyframes clapR{from{transform:rotate(20deg)}to{transform:rotate(70deg)}}
+.bubble{position:absolute;bottom:118px;left:50%;transform:translateX(-50%) scale(0);transform-origin:50% 100%;background:#fff;color:#1e1b4b;font-weight:800;font-size:17px;padding:10px 16px;border-radius:18px;border:3px solid #facc15;box-shadow:0 6px 16px rgba(0,0,0,.35);white-space:nowrap;transition:transform .25s}
+.bubble.show{transform:translateX(-50%) scale(1)}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:#facc15;border-bottom:0}
+.bubble.big{font-size:24px;padding:14px 22px;background:linear-gradient(180deg,#fffdf5,#fff3c4)}
+#spin.pressed{transform:translateY(6px) scale(.97)}
+.form{max-height:92vh;overflow:auto}
+.form textarea{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;font-size:14px;border:1.5px solid #cbd7f7;border-radius:9px;min-height:6.5em}
 .confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .form{text-align:left;font-size:15px;width:min(640px,92vw)}
@@ -279,6 +307,26 @@ body.spinning .rim .bezel{animation:none}
   </main>
 </div>
 
+<div id="mlayer">
+  <div id="mascot" hidden>
+    <div class="bubble" id="bubble"></div>
+    <svg class="mbody" width="92" height="108" viewBox="0 0 92 108">
+      <g class="leg legL"><rect x="28" y="80" width="10" height="22" rx="4" fill="#7c2d12"/><ellipse cx="31" cy="103" rx="10" ry="5" fill="#3b0764"/></g>
+      <g class="leg legR"><rect x="54" y="80" width="10" height="22" rx="4" fill="#7c2d12"/><ellipse cx="61" cy="103" rx="10" ry="5" fill="#3b0764"/></g>
+      <g class="arm armL"><rect x="2" y="48" width="18" height="9" rx="4.5" fill="#f472b6"/><circle cx="4" cy="52" r="6" fill="#fde68a"/></g>
+      <g class="arm armR"><rect x="72" y="48" width="18" height="9" rx="4.5" fill="#f472b6"/><circle cx="88" cy="52" r="6" fill="#fde68a"/></g>
+      <rect x="16" y="34" width="60" height="50" rx="8" fill="#ec4899"/>
+      <rect x="12" y="26" width="68" height="13" rx="5" fill="#f472b6"/>
+      <rect x="41" y="26" width="10" height="58" fill="#facc15"/>
+      <path d="M46 26C46 26 30 10 24 17C18 24 34 26 46 26Z" fill="#facc15"/><path d="M46 26C46 26 62 10 68 17C74 24 58 26 46 26Z" fill="#fde047"/>
+      <circle cx="31" cy="52" r="7" fill="#fff"/><circle cx="61" cy="52" r="7" fill="#fff"/>
+      <circle class="eye" cx="33" cy="53" r="3.5" fill="#1e1b4b"/><circle class="eye" cx="63" cy="53" r="3.5" fill="#1e1b4b"/>
+      <path d="M36 66Q46 75 56 66" stroke="#7c2d12" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="24" cy="64" r="4" fill="#fb7185" opacity=".7"/><circle cx="68" cy="64" r="4" fill="#fb7185" opacity=".7"/>
+    </svg>
+  </div>
+</div>
+
 <div class="overlay" id="result">
   <div class="pop">
     <h2>🎉 Congratulations! 🎉</h2>
@@ -296,6 +344,8 @@ body.spinning .rim .bezel{animation:none}
     <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
     <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
     <label class="check"><input type="checkbox" id="musicInput"> 🎵 Background music</label>
+    <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascot presses Spin and cheers winners</label>
+    <label>Mascot phrases (one per line, Vietnamese or English)<textarea id="phrasesInput"></textarea></label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
       <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
       <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
@@ -445,10 +495,12 @@ async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
-  spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); fold(true); requestAnimationFrame(follow); status('Spinning…');
+  spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
+  await mascotPress();
+  requestAnimationFrame(follow); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
-  if (!res.ok) { spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
+  if (!res.ok) { M.busy = false; spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
   const [prize, id, name] = text.split('\t');
   drawWheel(sample(12, name));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
@@ -474,7 +526,7 @@ async function spin() {
     await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})});
     closeResult(); status('Skipped – spin again');
   };
-  $('result').classList.add('show'); confetti(); status('✔ Ready'); load(true);
+  $('result').classList.add('show'); confetti(); mascotCheer(name, prize); status('✔ Ready'); load(true);
 }
 
 function closeResult() { hide('result'); load(true); }
@@ -504,13 +556,15 @@ function openSettings() {
   $('titleInput').value = state.title; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
   $('musicInput').checked = musicOn;
+  $('mascotInput').checked = state.mascot;
+  $('phrasesInput').value = phraseList().join('\n');
   $('testCount').textContent = state.tests;
   $('settings').classList.add('show'); $('titleInput').focus();
 }
 $('settingsForm').onsubmit = async e => {
   setMusic($('musicInput').checked);
   e.preventDefault();
-  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : ''})});
+  await fetch('/settings', {method: 'POST', body: new URLSearchParams({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', phrases: $('phrasesInput').value})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   hide('settings'); load(true);
@@ -588,7 +642,7 @@ $('prizeForm').onsubmit = async e => {
 };
 
 // Fit the 1600x900 stage to any screen.
-function fit() { $('stage').style.transform = `scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; }
+function fit() { const s = `scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; $('stage').style.transform = s; $('mlayer').style.transform = s; }
 addEventListener('resize', fit); fit();
 (function decorate() {
   const c = ['#facc15','#ec4899','#38bdf8','#4ade80','#f97316','#c084fc'];
@@ -603,6 +657,64 @@ addEventListener('resize', fit); fit();
     $('leds').appendChild(e);
   }
 })();
+
+// Mascot: a gift box that strolls along the bottom, presses Spin and cheers winners.
+const DEFAULT_PHRASES = ['Chúc mọi người may mắn! 🍀', 'Good luck everyone! 🎉', 'Ai sẽ là người may mắn tiếp theo? 🤔', 'Who wants an iPhone? 📱', 'Hôm nay là ngày của bạn! ✨', 'Keep smiling! 😄', 'Quà to đang chờ đó nha! 🎁', 'Fingers crossed! 🤞'];
+const phraseList = () => state.phrases ? state.phrases.split('|') : DEFAULT_PHRASES;
+const pick1 = a => a[Math.floor(Math.random() * a.length)];
+const M = {x: 40, dir: 1, target: null, done: null, busy: false, bubbleTimer: 0};
+const mascotOn = () => state.mascot && !$('mascot').hidden;
+function say(text, ms, big) {
+  const b = $('bubble'); b.textContent = text; b.classList.toggle('big', !!big); b.classList.add('show');
+  clearTimeout(M.bubbleTimer); M.bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
+}
+(function walk() {
+  const m = $('mascot');
+  m.hidden = !state.mascot;
+  if (!m.hidden && !M.busy || M.target !== null) {
+    const goal = M.target !== null ? M.target : (M.dir > 0 ? 1500 : 10);
+    const speed = M.target !== null ? 11 : 1.3, d = goal - M.x;
+    if (Math.abs(d) <= speed) {
+      M.x = goal;
+      if (M.target !== null) { M.target = null; const f = M.done; M.done = null; f && f(); }
+      else M.dir = -M.dir;
+    } else { M.x += Math.sign(d) * speed; M.dir = Math.sign(d); }
+    m.classList.toggle('left', M.dir < 0);
+  }
+  m.classList.toggle('walk', !m.hidden && (!M.busy || M.target !== null));
+  m.style.left = M.x + 'px';
+  requestAnimationFrame(walk);
+})();
+setInterval(() => { if (mascotOn() && !M.busy && Math.random() < 0.5) say(pick1(phraseList()), 3500); }, 7000);
+const runTo = x => new Promise(r => { M.target = x; M.done = r; });
+async function mascotPress() {
+  if (!mascotOn()) return;
+  M.busy = true; $('bubble').classList.remove('show');
+  const sr = $('stage').getBoundingClientRect(), k = sr.width / 1600, br = $('spin').getBoundingClientRect();
+  const left = (br.left - sr.left) / k, center = (br.left + br.width / 2 - sr.left) / k, top = (sr.bottom - br.top) / k;
+  const m = $('mascot');
+  if (Math.random() < 0.5) {
+    await runTo(left - 80); M.dir = 1; m.classList.remove('left');
+    m.classList.add('press'); await wait(350); $('spin').classList.add('pressed'); await wait(300);
+    $('spin').classList.remove('pressed'); m.classList.remove('press');
+  } else {
+    await runTo(center - 46);
+    m.style.bottom = (top + 70) + 'px'; await wait(380);
+    m.style.bottom = (top - 18) + 'px'; await wait(260);
+    m.classList.add('squash'); $('spin').classList.add('pressed'); await wait(280);
+    m.classList.remove('squash'); $('spin').classList.remove('pressed');
+    m.style.bottom = '0px'; await wait(380);
+  }
+  // Step aside and watch the wheel; mascotCheer() releases it.
+  runTo((br.right - sr.left) / k + 20);
+}
+async function mascotCheer(name, prize) {
+  if (!mascotOn()) return;
+  const m = $('mascot'); M.busy = true;
+  await runTo(754); m.classList.add('cheer');
+  say(Math.random() < 0.5 ? `🎉 Chúc mừng ${name} trúng ${prize}!` : `🎉 Congratulations ${name}! You won ${prize}!`, 6000, true);
+  setTimeout(() => { m.classList.remove('cheer'); M.busy = false; }, 6000);
+}
 
 // Background music: a cheerful loop made with Web Audio (no file needed).
 let musicOn = true, audio = null, musicTimer = null;

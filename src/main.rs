@@ -293,6 +293,8 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("ssid", &f("ssid")),
                 ("pass", &f("pass")),
                 ("winner_spin", &f("winner_spin")),
+                ("mascot", &f("mascot")),
+                ("phrases", &phrases(&field(&body, "phrases").unwrap_or_default())),
             ])?;
             req.respond(Response::empty(204))
         }
@@ -666,12 +668,14 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
         js(&setting("pass")),
         setting("winner_spin") == "on",
+        setting("mascot") != "off",
+        js(&setting("phrases")),
         reg_open(),
         setting("close_at").parse::<u64>().unwrap_or(0),
         epoch(),
@@ -742,6 +746,16 @@ fn url_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Mascot phrases: one per line in the form, stored on one line split by `|`.
+fn phrases(s: &str) -> String {
+    s.lines()
+        .map(|l| clean(&l.replace('|', "/")))
+        .filter(|l| !l.is_empty())
+        .take(50)
+        .collect::<Vec<_>>()
+        .join("|")
+}
+
 /// One line, no tabs, bounded length: keeps the data files one record per line.
 fn clean(s: &str) -> String {
     s.split_whitespace()
@@ -758,6 +772,11 @@ const PHONE: &str = include_str!("phone.html");
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phrases_one_line() {
+        assert_eq!(phrases("Hi there\r\n\n  a|b \tc\n"), "Hi there|a/b c");
+    }
 
     fn row(a: &str, b: &str, c: &str) -> Row {
         vec![a.into(), b.into(), c.into()]
