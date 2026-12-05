@@ -78,7 +78,8 @@ fn set(pairs: &[(&str, &str)]) -> std::io::Result<()> {
     let mut rows = read(SETTINGS, 2);
     for (k, v) in pairs {
         rows.retain(|r| r[0] != *k);
-        rows.push(vec![k.to_string(), clean(v)]);
+        // Callers clean their values; only keep each record on one line here.
+        rows.push(vec![k.to_string(), v.replace(['\t', '\n', '\r'], " ")]);
     }
     write_all(SETTINGS, &rows)
 }
@@ -229,7 +230,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
     }
     let mut body = String::new();
     if *req.method() == Method::Post {
-        req.as_reader().take(4096).read_to_string(&mut body)?;
+        req.as_reader().take(64 << 10).read_to_string(&mut body)?;
     }
     let f = |k| field(&body, k).map(|v| clean(&v)).unwrap_or_default();
     let me = device(&req);

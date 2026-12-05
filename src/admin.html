@@ -701,7 +701,12 @@ function act(m, cls, ms) { m.el.classList.add(cls); setTimeout(() => m.el.classL
     const el = m.el; el.hidden = !state.mascot;
     let moving = false;
     if (!el.hidden && (m.target || !m.busy && now > m.rest)) {
-      if (!m.target && !m.goal) m.goal = {x: 10 + Math.random() * 1480, y: Math.random() * 680};
+      if (!m.target && !m.goal) {
+        // While registration is open, stay right of the scan card so the QR code stays clear.
+        const c = $('regCard'), sr = $('stage').getBoundingClientRect(), k = sr.width / 1600;
+        const minX = state.regOpen && !c.classList.contains('folded') ? (c.getBoundingClientRect().right - sr.left) / k + 10 : 10;
+        m.goal = {x: minX + Math.random() * (1490 - minX), y: Math.random() * 680};
+      }
       const g = m.target || m.goal, speed = m.target ? 11 : 1.8 / Math.sqrt(m.s);
       const dx = g.x - m.x, dy = g.y - m.y, dist = Math.hypot(dx, dy);
       if (dist <= speed) {
