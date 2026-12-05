@@ -64,6 +64,8 @@ input{width:100%;padding:13px;font:inherit;font-size:17px;border:1.5px solid #cb
     <div class="sid"><span>ASWVN</span><input id="id" name="id" required minlength="3" maxlength="10" pattern="[0-9]{3,10}" inputmode="numeric" placeholder="083" autocomplete="off" title="Numbers only, at least 3 digits"></div>
     <label for="name">Full Name <b>*</b></label>
     <input id="name" name="name" required maxlength="80" autocomplete="name">
+    <div id="emailBox" hidden><label for="email">Working Email <b>*</b></label>
+    <input id="email" name="email" type="email" maxlength="80" autocomplete="email" inputmode="email" placeholder="name@company.com"></div>
     <button class="btn" id="submit">✔ Register Now</button>
     <div class="err" id="err"></div>
   </form>
@@ -110,6 +112,7 @@ async function load() {
   $('title').textContent = st.title; document.title = st.title + ' – Lucky Draw';
   $('count').textContent = st.count;
   $('regCard').hidden = !!st.me || !st.open;
+  $('emailBox').hidden = !st.askEmail; $('email').required = !!st.askEmail;
   $('closedCard').hidden = !!st.me || st.open;
   $('meCard').hidden = !st.me;
   if (st.me) { $('meName').textContent = st.me.name; $('meId').textContent = st.me.id; }

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const PORT: u16 = 8090;
-const PEOPLE: &str = "asw-event-data.txt"; // time, staff id, name
+const PEOPLE: &str = "asw-event-data.txt"; // time, staff id, name, email (optional, newer files)
 const PRIZES: &str = "asw-event-prizes.txt"; // prize, quantity, value, spins (in draw order)
 const WINNERS: &str = "asw-event-winners.txt"; // time, prize, staff id
 const SETTINGS: &str = "asw-event-settings.txt"; // key, value
@@ -242,6 +242,8 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         (Method::Get, "/me") => req.respond(json(phone_json(me.as_deref()))),
         (Method::Post, "/submit") => {
             let (id, name) = (staff_id(&f("id")).unwrap_or_default(), f("name"));
+            let ask_email = setting("ask_email") == "on";
+            let email = if ask_email { f("email") } else { String::new() };
             let fail = |m: &str| json(format!("{{\"ok\":false,\"msg\":{}}}", js(m)));
             if !reg_open() {
                 return req.respond(fail("Registration is closed."));
@@ -251,12 +253,17 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     "Please enter your full name and Staff ID number (at least 3 digits, e.g. 083).",
                 ));
             }
+            if ask_email && !valid_email(&email) {
+                return req.respond(fail(
+                    "Please enter a valid working email (e.g. name@company.com).",
+                ));
+            }
             if people().iter().any(|r| r[1] == id) {
                 return req.respond(fail(&format!(
                     "Staff ID {id} is already registered. No need to submit again."
                 )));
             }
-            append(PEOPLE, &[&now(), &id, &name])?;
+            append(PEOPLE, &[&now(), &id, &name, &email])?;
             let token = format!("{:016x}{:016x}", random(), random().rotate_left(17));
             append(TOKENS, &[&token, &id])?;
             req.respond(json("{\"ok\":true}".into()).with_header(hdr(
@@ -305,6 +312,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("pass", &f("pass")),
                 ("winner_spin", &f("winner_spin")),
                 ("mascot", &f("mascot")),
+                ("ask_email", &f("ask_email")),
                 (
                     "phrases",
                     &phrases(&field(&body, "phrases").unwrap_or_default()),
@@ -467,6 +475,15 @@ fn people() -> Vec<Row> {
     read(PEOPLE, 3)
         .into_iter()
         .filter(|r| seen.insert(r[1].clone()))
+        .map(|mut r| {
+            // Older rows have no email column: split it off the name, empty if absent.
+            let (name, email) = r[2]
+                .split_once('\t')
+                .map_or((r[2].clone(), String::new()), |(n, e)| (n.into(), e.into()));
+            r[2] = name;
+            r.push(email);
+            r
+        })
         .collect()
 }
 
@@ -596,8 +613,9 @@ fn xlsx(
     for (i, w) in winners.iter().enumerate() {
         let row = i as u32 + 1;
         let value = prizes.iter().find(|p| p[0] == w[1]).map_or("", |p| &p[2]);
-        let name = people.iter().find(|p| p[1] == w[2]).map_or("", |p| &p[2]);
-        for (c, v) in [&w[1], value, &w[2], name, "", &w[0]].iter().enumerate() {
+        let who = people.iter().find(|p| p[1] == w[2]);
+        let (name, email) = who.map_or(("", ""), |p| (&p[2], p.get(3).map_or("", |e| e)));
+        for (c, v) in [&w[1], value, &w[2], name, email, &w[0]].iter().enumerate() {
             ws.write_string(row, c as u16, *v)?;
         }
     }
@@ -671,7 +689,7 @@ fn phone_json(me: Option<&str>) -> String {
         )
     });
     format!(
-        "{{\"title\":{},\"open\":{},\"closeAt\":{},\"now\":{},\"count\":{},\"me\":{},\"next\":{next},\"last\":{last},\"canSpin\":{},\"pending\":{}}}",
+        "{{\"title\":{},\"open\":{},\"closeAt\":{},\"now\":{},\"count\":{},\"me\":{},\"next\":{next},\"last\":{last},\"canSpin\":{},\"pending\":{},\"askEmail\":{}}}",
         js(&title()),
         reg_open(),
         setting("close_at").parse::<u64>().unwrap_or(0),
@@ -679,7 +697,8 @@ fn phone_json(me: Option<&str>) -> String {
         people.len(),
         mine.map_or("null".into(), |r| format!("{{\"id\":{},\"name\":{}}}", js(&r[1]), js(&r[2]))),
         me.is_some_and(can_spin),
-        !setting("remote").is_empty()
+        !setting("remote").is_empty(),
+        setting("ask_email") == "on"
     )
 }
 
@@ -727,13 +746,14 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
         js(&setting("pass")),
         setting("winner_spin") == "on",
         setting("mascot") != "off",
+        setting("ask_email") == "on",
         js(&setting("phrases")),
         reg_open(),
         setting("close_at").parse::<u64>().unwrap_or(0),
@@ -855,6 +875,19 @@ fn phrases(s: &str) -> String {
 }
 
 /// One line, no tabs, bounded length: keeps the data files one record per line.
+/// Loose check: one @, something before it, a dot in the domain, no spaces.
+fn valid_email(e: &str) -> bool {
+    e.len() <= 80
+        && !e.contains(char::is_whitespace)
+        && e.split_once('@').is_some_and(|(u, d)| {
+            !u.is_empty()
+                && !d.contains('@')
+                && d.contains('.')
+                && !d.starts_with('.')
+                && !d.ends_with('.')
+        })
+}
+
 fn clean(s: &str) -> String {
     s.split_whitespace()
         .collect::<Vec<_>>()
@@ -956,6 +989,23 @@ mod tests {
     fn test_ids() {
         assert!(is_test("ASWVN99001") && is_test("ASWVN99050"));
         assert!(!is_test("ASWVN99051") && !is_test("ASWVN083") && !is_test("ASWVN099001"));
+    }
+
+    #[test]
+    fn emails() {
+        assert!(valid_email("an.nguyen@asw.com.vn"));
+        for bad in [
+            "",
+            "an",
+            "an@",
+            "@asw.com",
+            "an@asw",
+            "a n@asw.com",
+            "a@b@c.com",
+            "a@.com",
+        ] {
+            assert!(!valid_email(bad), "{bad}");
+        }
     }
 
     #[test]

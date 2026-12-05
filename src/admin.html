@@ -207,6 +207,9 @@ body.suspense #dim{opacity:1}
 body.suspense .center{z-index:6}
 body.suspense .main-grid > .col:last-child{position:relative;z-index:7}
 body.suspense .leds i{animation-duration:.18s}
+body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+.pointer.tick{transform:translateX(-50%) rotate(-14deg);transition:transform .05s}
+.pointer{transform-origin:50% 25%;transition:transform .12s}
 .confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .form{text-align:left;font-size:15px;width:min(640px,92vw)}
@@ -368,6 +371,7 @@ body.suspense .leds i{animation-duration:.18s}
     <label>My music file (MP3, max 40 MB)<input id="musicFile" type="file" accept="audio/*"></label></div>
     <div id="musicInfo" class="rule"></div>
     <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
+    <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
     <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascots press Spin and cheer winners</label>
     <label>Mascot phrases (one per line, Vietnamese or English; leave empty for none)<textarea id="phrasesInput"></textarea></label>
     <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
@@ -568,9 +572,10 @@ async function spin() {
   if (p.suspense) {
     // Long, crawling finish with a drumroll and the screen dimmed around the wheel.
     stopMusic(); document.body.classList.add('suspense');
-    turnTo(at, 12, 13, 'cubic-bezier(.22,.1,0,1)');
-    setTimeout(drumroll, 6500);
-    await wait(13200);
+    // 16 s: quick take-off, then a long smooth crawl so the last names creep past the pointer.
+    turnTo(at, 14, 16, 'cubic-bezier(.12,.6,0,1)');
+    setTimeout(drumroll, 8000);
+    await wait(16200);
     document.body.classList.remove('suspense');
     if (!cheerOn) playMusic();
   } else {
@@ -624,6 +629,7 @@ function openSettings() {
   $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
   $('mascotInput').checked = state.mascot;
+  $('emailInput').checked = state.askEmail;
   $('phrasesInput').value = phraseList().join('\n');
   $('testCount').textContent = state.tests;
   $('settings').classList.add('show'); $('titleInput').focus();
@@ -634,7 +640,7 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   hide('settings'); load(true);
@@ -658,6 +664,16 @@ function fold(on) {
   c.classList.toggle('folded', on); $('foldBtn').textContent = on ? '▼' : '▲';
 }
 // While spinning, flash the list row of the name under the pointer.
+// Suspense only: pointer flicks and clicks as each slice passes; throttled so it slows with the wheel.
+let lastSlice = -1, lastTick = 0;
+function tick() {
+  const now = performance.now();
+  if (!document.body.classList.contains('suspense') || now - lastTick < 70) return;
+  lastTick = now;
+  const pt = document.querySelector('.pointer');
+  pt.classList.add('tick'); setTimeout(() => pt.classList.remove('tick'), 60);
+  if (cheerOn) tone(1800, ctx().currentTime, 0.03, 0.15, 'square');
+}
 function follow() {
   if (!spinning) return;
   const m = getComputedStyle($('wheel')).transform;
@@ -666,6 +682,7 @@ function follow() {
     const n = slices.length, k = Math.floor(((-deg % 360) + 360) % 360 / (360 / n)) % n, id = sliceIds[k];
     // Big live name under the pointer, readable even when the wheel holds hundreds of names.
     $('now').innerHTML = `🎯 <b>${esc(slices[k])}</b>`;
+    if (k !== lastSlice) { lastSlice = k; tick(); }
     const tr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
     if (tr && !tr.classList.contains('flash')) {
       $('rows').querySelectorAll('.flash').forEach(r => r.classList.remove('flash'));
@@ -910,10 +927,10 @@ function bolt() {
   while (y < 100) { y += 6 + Math.random() * 10; x += Math.random() * 12 - 6; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
   return `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}" stroke="#fff" stroke-width="0.8" fill="none" filter="drop-shadow(0 0 2px #a5f3fc)"/></svg>`;
 }
-// Snare roll speeding up for ~6.5 s, then a bass hit as the wheel stops.
+// Snare roll speeding up for ~8 s, then a bass hit as the wheel stops.
 function drumroll() {
   if (!cheerOn) return;
-  const a = ctx(), t0 = a.currentTime + 0.05, len = 6.5;
+  const a = ctx(), t0 = a.currentTime + 0.05, len = 8;
   const noise = a.createBuffer(1, a.sampleRate * 0.08, a.sampleRate), d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * 0.015));
   for (let t = 0; t < len;) {
