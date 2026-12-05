@@ -178,6 +178,16 @@ fn main() {
     if !path(PEOPLE).exists() {
         let _ = add_test_staff();
     }
+    // First run: sample prizes to test with (edit or delete in the Prizes table).
+    if !path(PRIZES).exists() {
+        for p in [
+            ["First Prize", "1", "iPhone 18 Fold", "1"],
+            ["Second Prize", "2", "iPad mini", "1"],
+            ["Third Prize", "3", "AirPods Pro 3", "1"],
+        ] {
+            let _ = append(PRIZES, &p);
+        }
+    }
     open(&admin);
     for req in server.incoming_requests() {
         let _ = handle(req);
