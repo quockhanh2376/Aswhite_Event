@@ -225,7 +225,8 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             return req.respond(Response::empty(204));
         }
         let data = fs::read(path(file)).unwrap_or_default();
-        return req.respond(Response::from_data(data).with_header(hdr("Cache-Control", "no-cache")));
+        return req
+            .respond(Response::from_data(data).with_header(hdr("Cache-Control", "no-cache")));
     }
     let mut body = String::new();
     if *req.method() == Method::Post {
@@ -291,6 +292,8 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     .with_header(hdr("Cache-Control", "no-cache")),
             )
         }
+        (Method::Get, "/applause.mp3") if local => req
+            .respond(Response::from_data(APPLAUSE).with_header(hdr("Content-Type", "audio/mpeg"))),
         (Method::Get, "/admin") if local => req.respond(html(&admin_page())),
         (Method::Get, "/state") if local => req.respond(json(state_json())),
         (Method::Post, "/settings") if local => {
@@ -300,7 +303,10 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("pass", &f("pass")),
                 ("winner_spin", &f("winner_spin")),
                 ("mascot", &f("mascot")),
-                ("phrases", &phrases(&field(&body, "phrases").unwrap_or_default())),
+                (
+                    "phrases",
+                    &phrases(&field(&body, "phrases").unwrap_or_default()),
+                ),
             ])?;
             req.respond(Response::empty(204))
         }
@@ -514,9 +520,16 @@ fn xlsx(
     let bold = rust_xlsxwriter::Format::new().set_bold();
     // write_string everywhere: text stays text, never runs as a formula.
     let ws = wb.add_worksheet().set_name("Participants")?;
-    for (c, h) in ["No.", "Time", "Staff ID", "Full Name", "Working Email", "Note"]
-        .iter()
-        .enumerate()
+    for (c, h) in [
+        "No.",
+        "Time",
+        "Staff ID",
+        "Full Name",
+        "Working Email",
+        "Note",
+    ]
+    .iter()
+    .enumerate()
     {
         ws.write_string_with_format(0, c as u16, *h, &bold)?;
     }
@@ -535,9 +548,16 @@ fn xlsx(
         ws.set_column_width(c as u16, *w)?;
     }
     let ws = wb.add_worksheet().set_name("Winners")?;
-    for (c, h) in ["Prize", "Value", "Staff ID", "Full Name", "Working Email", "Draw Time"]
-        .iter()
-        .enumerate()
+    for (c, h) in [
+        "Prize",
+        "Value",
+        "Staff ID",
+        "Full Name",
+        "Working Email",
+        "Draw Time",
+    ]
+    .iter()
+    .enumerate()
     {
         ws.write_string_with_format(0, c as u16, *h, &bold)?;
     }
@@ -779,6 +799,7 @@ fn clean(s: &str) -> String {
 
 const ADMIN: &str = include_str!("admin.html");
 const PHONE: &str = include_str!("phone.html");
+const APPLAUSE: &[u8] = include_bytes!("applause.mp3");
 
 #[cfg(test)]
 mod tests {

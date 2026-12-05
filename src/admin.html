@@ -773,16 +773,10 @@ function celebrate() {
   [[523, 0], [659, 0.15], [784, 0.3], [1047, 0.45], [784, 0.75], [1047, 0.9]].forEach(([f, d]) => {
     tone(f, t0 + d, d > 0.8 ? 1.2 : 0.3, 0.08, 'sawtooth'); tone(f / 2, t0 + d, 0.3, 0.05, 'square');
   });
-  const len = 4.5, buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
-  for (let c = 0; c < 140; c++) {
-    const start = Math.floor((0.3 + Math.random() * (len - 1)) * a.sampleRate), amp = 0.3 + Math.random() * 0.5;
-    for (let i = 0; i < 1800; i++) if (start + i < d.length) d[start + i] += (Math.random() * 2 - 1) * amp * Math.exp(-i / 300);
-  }
-  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.6;
-  g.gain.setValueAtTime(0.5, t0); g.gain.setValueAtTime(0.5, t0 + len - 1); g.gain.linearRampToValueAtTime(0, t0 + len);
-  src.connect(f); f.connect(g); g.connect(a.destination); src.start(t0);
-  setTimeout(playMusic, 5500);
+  // Applause from the bundled file, after the fanfare; music returns when it ends.
+  const clap = new Audio('/applause.mp3');
+  clap.onended = clap.onerror = () => playMusic();
+  setTimeout(() => clap.play().catch(playMusic), 900);
 }
 async function setMusicFile(file) {
   if (file && file.size > 40 * 1024 * 1024) return alert('Music file is larger than 40 MB.');
