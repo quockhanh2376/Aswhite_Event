@@ -382,6 +382,7 @@ body.suspense .leds i{animation-duration:.18s}
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let dragFrom = null; // index of the prize row being dragged
 let state = {people: [], prizes: []}, lastJson = '', known = null, order = null, spinning = false, angle = 0;
 
 // Wheel slices show staff names; the winner (picked by the server) is placed on one slice.
@@ -431,7 +432,8 @@ async function load(force) {
   known = ids;
   if (order) order = order.filter(id => ids.has(id)).concat(state.people.map(p => p.id).filter(id => !order.includes(id)));
   // While the wheel turns, keep the winner hidden; load(true) runs once it stops.
-  if (!spinning) { renderList(new Set(fresh.map(p => p.id))); renderPrizes(); }
+  // The 3 s refresh rebuilds the prize rows; never while one is being dragged, or the drag is lost.
+  if (!spinning) { renderList(new Set(fresh.map(p => p.id))); if (dragFrom === null) renderPrizes(); }
   // Keep the winner's slice on screen until the popup is closed.
   if (!spinning && !holdWheel) wheelFromList();
   fresh.forEach(welcome);
@@ -477,7 +479,6 @@ function showNow() {
   $('now').innerHTML = p ? `Now drawing: <b>${esc(p.name)}</b>${p.value ? ' – ' + esc(p.value) : ''} <small>(${p.winners.length + 1}/${p.qty})</small>` : (state.prizes.length ? 'All prizes have been drawn 🎉' : 'Add prizes to start');
 }
 // Drag a prize row onto another row to change the draw order.
-let dragFrom = null;
 $('prizeRows').addEventListener('dragstart', e => { const tr = e.target.closest('tr'); dragFrom = tr && +tr.dataset.i; e.dataTransfer.effectAllowed = 'move'; });
 $('prizeRows').addEventListener('dragover', e => {
   const tr = e.target.closest('tr'); if (!tr || dragFrom === null) return;
