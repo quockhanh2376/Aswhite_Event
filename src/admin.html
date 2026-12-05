@@ -163,7 +163,7 @@ body.spinning .rim .bezel{animation:none}
 .test{background:linear-gradient(180deg,#f59e0b,#b45309)}
 .danger{background:linear-gradient(180deg,#ff4b4b,#c91818)}
 #mlayer{position:fixed;left:50%;top:50%;width:1600px;height:900px;margin:-450px 0 0 -800px;z-index:105;pointer-events:none}
-#mascot{position:absolute;left:40px;bottom:0;width:92px;height:108px;transition:bottom .35s cubic-bezier(.3,1.6,.6,1)}
+#mascot{position:absolute;left:40px;bottom:0;width:92px;height:108px}
 #mascot .mbody{display:block;overflow:visible}
 #mascot.left .mbody{transform:scaleX(-1)}
 #mascot .leg{transform-origin:50% 78%;transform-box:view-box}
@@ -171,7 +171,10 @@ body.spinning .rim .bezel{animation:none}
 #mascot.walk .legR{animation:step .35s infinite alternate-reverse}
 @keyframes step{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 #mascot.walk .mbody{animation:bob .35s infinite alternate}
-@keyframes bob{to{translate:0 -4px}}
+@keyframes bob{0%{translate:0 0;rotate:-6deg}100%{translate:0 -9px;rotate:6deg}}
+#mascot.yeah .mbody{animation:yeah .9s ease-out}
+@keyframes yeah{0%,100%{translate:0 0;scale:1}20%{scale:1.1 .85}50%{translate:0 -70px;rotate:360deg;scale:1}80%{scale:1.1 .9}}
+#mascot.yeah .armL{transform:rotate(-80deg)}#mascot.yeah .armR{transform:rotate(80deg)}
 #mascot .arm{transform-box:fill-box}
 #mascot .armL{transform-origin:100% 50%}#mascot .armR{transform-origin:0 50%}
 #mascot.press .mbody{transform-origin:50% 100%;transform:rotate(14deg) scaleY(.88)}
@@ -190,6 +193,10 @@ body.spinning .rim .bezel{animation:none}
 #spin.pressed{transform:translateY(6px) scale(.97)}
 .form{max-height:92vh;overflow:auto}
 .form textarea{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;font-size:14px;border:1.5px solid #cbd7f7;border-radius:9px;min-height:6.5em}
+#storm{position:fixed;inset:0;z-index:104;pointer-events:none;opacity:0}
+#storm svg{position:absolute;inset:0;width:100%;height:100%}
+#storm.flash{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:1;background:rgba(220,240,255,.85)}30%{opacity:1;background:rgba(220,240,255,.15)}100%{opacity:0}}
 .confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .form{text-align:left;font-size:15px;width:min(640px,92vw)}
@@ -307,6 +314,7 @@ body.spinning .rim .bezel{animation:none}
   </main>
 </div>
 
+<div id="storm"></div>
 <div id="mlayer">
   <div id="mascot" hidden>
     <div class="bubble" id="bubble"></div>
@@ -531,7 +539,7 @@ async function spin() {
     await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})});
     closeResult(); status('Skipped – spin again');
   };
-  $('result').classList.add('show'); confetti(); mascotCheer(name, prize); celebrate(); status('✔ Ready'); load(true);
+  $('result').classList.add('show'); confetti(); mascotCheer(name, prize); const final = !nextPrize(); celebrate(final); if (final) storm(); status('✔ Ready'); load(true);
 }
 
 function closeResult() { hide('result'); load(true); }
@@ -671,31 +679,53 @@ addEventListener('resize', fit); fit();
 const DEFAULT_PHRASES = ['Chúc mọi người may mắn! 🍀', 'Good luck everyone! 🎉', 'Ai sẽ là người may mắn tiếp theo? 🤔', 'Who wants an iPhone? 📱', 'Hôm nay là ngày của bạn! ✨', 'Keep smiling! 😄', 'Quà to đang chờ đó nha! 🎁', 'Fingers crossed! 🤞'];
 const phraseList = () => state.phrases ? state.phrases.split('|') : DEFAULT_PHRASES;
 const pick1 = a => a[Math.floor(Math.random() * a.length)];
-const M = {x: 40, dir: 1, target: null, done: null, busy: false, bubbleTimer: 0};
+const M = {x: 40, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, bubbleTimer: 0};
 const mascotOn = () => state.mascot && !$('mascot').hidden;
 function say(text, ms, big) {
   const b = $('bubble'); b.textContent = text; b.classList.toggle('big', !!big); b.classList.add('show');
   clearTimeout(M.bubbleTimer); M.bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
 }
+function act(cls, ms) { const m = $('mascot'); m.classList.add(cls); setTimeout(() => m.classList.remove(cls), ms); }
+// Roams the whole screen: picks a random spot, walks there, rests, maybe does a trick.
 (function walk() {
-  const m = $('mascot');
+  const m = $('mascot'), now = performance.now();
   m.hidden = !state.mascot;
-  if (!m.hidden && !M.busy || M.target !== null) {
-    const goal = M.target !== null ? M.target : (M.dir > 0 ? 1500 : 10);
-    const speed = M.target !== null ? 11 : 1.3, d = goal - M.x;
-    if (Math.abs(d) <= speed) {
-      M.x = goal;
-      if (M.target !== null) { M.target = null; const f = M.done; M.done = null; f && f(); }
-      else M.dir = -M.dir;
-    } else { M.x += Math.sign(d) * speed; M.dir = Math.sign(d); }
-    m.classList.toggle('left', M.dir < 0);
+  let moving = false;
+  if (!m.hidden && (M.target || !M.busy && now > M.rest)) {
+    if (!M.target && !M.goal) M.goal = {x: 10 + Math.random() * 1480, y: Math.random() * 680};
+    const g = M.target || M.goal, speed = M.target ? 11 : 1.8;
+    const dx = g.x - M.x, dy = g.y - M.y, dist = Math.hypot(dx, dy);
+    if (dist <= speed) {
+      M.x = g.x; M.y = g.y;
+      if (M.target) { M.target = null; const f = M.done; M.done = null; f && f(); }
+      else {
+        M.goal = null; M.rest = now + Math.random() * 2500;
+        const r = Math.random();
+        if (r < 0.15) act('yeah', 900);
+        else if (r < 0.3) act('cheer', 1500);
+        else if (r < 0.45) { M.dir = -M.dir; setTimeout(() => M.dir = -M.dir, 600); }
+      }
+    } else {
+      M.x += dx / dist * speed; M.y += dy / dist * speed; moving = true;
+      if (Math.abs(dx) > 1) M.dir = Math.sign(dx);
+    }
   }
-  m.classList.toggle('walk', !m.hidden && (!M.busy || M.target !== null));
+  m.classList.toggle('left', M.dir < 0);
+  m.classList.toggle('walk', moving);
   m.style.left = M.x + 'px';
+  if (moving || !M.busy) m.style.bottom = M.y + 'px';
   requestAnimationFrame(walk);
 })();
-setInterval(() => { if (mascotOn() && !M.busy && Math.random() < 0.5) say(pick1(phraseList()), 3500); }, 7000);
-const runTo = x => new Promise(r => { M.target = x; M.done = r; });
+setInterval(() => {
+  if (!mascotOn() || M.busy || Math.random() < 0.4) return;
+  const won = state.prizes.some(p => p.winners.length);
+  if (won && Math.random() < 0.35) {
+    // Now and then: a big jump cheering the winners so far.
+    act('yeah', 900);
+    say(pick1(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']), 3500, true);
+  } else say(pick1(phraseList()), 3500);
+}, 6000);
+const runTo = (x, y = 0) => new Promise(r => { M.target = {x, y}; M.done = r; });
 async function mascotPress() {
   if (!mascotOn()) return;
   M.busy = true; $('bubble').classList.remove('show');
@@ -708,11 +738,13 @@ async function mascotPress() {
     $('spin').classList.remove('pressed'); m.classList.remove('press');
   } else {
     await runTo(center - 46);
+    m.style.transition = 'bottom .35s cubic-bezier(.3,1.6,.6,1)';
     m.style.bottom = (top + 70) + 'px'; await wait(380);
     m.style.bottom = (top - 18) + 'px'; await wait(260);
     m.classList.add('squash'); $('spin').classList.add('pressed'); await wait(280);
     m.classList.remove('squash'); $('spin').classList.remove('pressed');
     m.style.bottom = '0px'; await wait(380);
+    m.style.transition = '';
   }
   // Step aside and watch the wheel; mascotCheer() releases it.
   runTo((br.right - sr.left) / k + 20);
@@ -747,15 +779,15 @@ function playMusic() {
     customEl = customEl || new Audio();
     const src = '/music?v=' + state.music;
     if (!customEl.src.endsWith(src)) customEl.src = src;
-    customEl.loop = true; customEl.volume = 0.6; customEl.play().catch(() => playing = false);
+    customEl.loop = true; customEl.volume = 1; customEl.play().catch(() => playing = false);
     return;
   }
-  const tr = TRACKS[+track] || TRACKS[0], vol = tr.wave === 'square' ? 0.025 : 0.05;
+  const tr = TRACKS[+track] || TRACKS[0], vol = tr.wave === 'square' ? 0.045 : 0.09;
   let step = 0;
   musicTimer = setInterval(() => {
     const t = audio.currentTime + 0.05;
     tone(tr.notes[step % 16], t, tr.tempo / 1000 * 1.2, vol, tr.wave);
-    if (step % 2 === 0) tone(tr.bass[(step / 2) % 8], t, tr.tempo / 1000 * 2, 0.06, 'sine');
+    if (step % 2 === 0) tone(tr.bass[(step / 2) % 8], t, tr.tempo / 1000 * 2, 0.1, 'sine');
     step++;
   }, tr.tempo);
 }
@@ -766,7 +798,7 @@ function setMusic(on, t) {
   stopMusic(); playMusic();
 }
 // Winner: fanfare + applause, then the background music comes back.
-function celebrate() {
+function celebrate(final) {
   if (!cheerOn) return;
   const a = ctx(), t0 = a.currentTime + 0.05;
   stopMusic();
@@ -776,7 +808,30 @@ function celebrate() {
   // Applause from the bundled file, after the fanfare; music returns when it ends.
   const clap = new Audio('/applause.mp3');
   clap.onended = clap.onerror = () => playMusic();
+  // Last prize: loop the applause 3 s longer than the file.
+  if (final) clap.onloadedmetadata = () => { clap.loop = true; setTimeout(() => { clap.pause(); playMusic(); }, (clap.duration + 3) * 1000 + 900); };
   setTimeout(() => clap.play().catch(playMusic), 900);
+}
+// Last prize: full-screen lightning flashes with thunder.
+function storm() {
+  const o = $('storm');
+  [0, 450, 700, 1600, 1850].forEach((d, i) => setTimeout(() => {
+    o.innerHTML = bolt(); o.classList.remove('flash'); void o.offsetWidth; o.classList.add('flash');
+    if (i === 0 || i === 3) thunder();
+  }, d));
+}
+function bolt() {
+  let x = 20 + Math.random() * 60, y = 0, d = `M${x} 0`;
+  while (y < 100) { y += 6 + Math.random() * 10; x += Math.random() * 12 - 6; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}" stroke="#fff" stroke-width="0.8" fill="none" filter="drop-shadow(0 0 2px #a5f3fc)"/></svg>`;
+}
+function thunder() {
+  if (!cheerOn) return;
+  const a = ctx(), len = 2.5, buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * 0.7));
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 300; g.gain.value = 1.2;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start();
 }
 async function setMusicFile(file) {
   if (file && file.size > 40 * 1024 * 1024) return alert('Music file is larger than 40 MB.');
