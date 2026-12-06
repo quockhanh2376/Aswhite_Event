@@ -477,6 +477,15 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             set(&[("round", "1")])?;
             req.respond(Response::empty(204))
         }
+        (Method::Post, "/people/reset") if local => {
+            // Clear the staff list (a dated backup is kept) and reopen registration; prizes and results stay.
+            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            for file in [PEOPLE, TOKENS] {
+                let _ = fs::rename(path(file), path(&format!("{file}.{stamp}.bak")));
+            }
+            set(&[("closed", "0"), ("close_at", "")])?;
+            req.respond(Response::empty(204))
+        }
         (Method::Post, "/repeat-win") if local => {
             set(&[("repeat_win", if f("on") == "off" { "" } else { "on" })])?;
             req.respond(Response::empty(204))
@@ -579,7 +588,9 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             };
             let present: Vec<Row> = people()
                 .into_iter()
-                .filter(|r| !absent.iter().chain(&past).any(|a| a[2] == r[1]))
+                .filter(|r| {
+                    !absent.iter().any(|a| a[2] == r[1]) && !past.iter().any(|w| won_since(w, r))
+                })
                 .collect();
             match pick(&present, &prizes, &winners, &prize, random()) {
                 Ok(p) => {
@@ -684,6 +695,12 @@ fn random() -> u64 {
 }
 
 /// Picks a random participant for `prize`. Anyone who already won a prize is left out.
+/// A win counts against a registration only if it came after it: someone who registers
+/// again after "Reset list" starts fresh. Times are "YYYY-MM-DD HH:MM:SS", so text order works.
+fn won_since(w: &Row, person: &Row) -> bool {
+    w[2] == person[1] && w[0] >= person[0]
+}
+
 fn pick<'a>(
     people: &'a [Row],
     prizes: &[Row],
@@ -701,7 +718,7 @@ fn pick<'a>(
     }
     let pool: Vec<&Row> = people
         .iter()
-        .filter(|r| !winners.iter().any(|w| w[2] == r[1]))
+        .filter(|r| !winners.iter().any(|w| won_since(w, r)))
         .collect();
     if pool.is_empty() {
         return Err("No one left to draw.");
@@ -739,6 +756,14 @@ fn won(winners: &[Row], id: &str) -> Vec<String> {
     winners
         .iter()
         .filter(|w| w[2] == id)
+        .map(|w| w[1].clone())
+        .collect()
+}
+
+fn won_by(winners: &[Row], person: &Row) -> Vec<String> {
+    winners
+        .iter()
+        .filter(|w| won_since(w, person))
         .map(|w| w[1].clone())
         .collect()
 }
@@ -906,8 +931,8 @@ fn state_json() -> String {
                 js(&r[1]),
                 js(&r[2]),
                 js(r[0].get(11..16).unwrap_or("")),
-                list(won(&winners, &r[1])),
-                list(won(&hist, &r[1])),
+                list(won_by(&winners, r)),
+                list(won_by(&hist, r)),
                 absent.iter().any(|a| a[2] == r[1])
             )
         })
@@ -1190,6 +1215,10 @@ mod tests {
         let full = vec![row("t", "First", "A1")];
         assert!(pick(&people, &prizes, &full, "First", 0).is_err());
         assert!(pick(&people, &prizes, &[], "Nope", 0).is_err());
+        // A win from before a fresh registration does not count.
+        let fresh = vec![row("2026-01-02 10:00:00", "A1", "Ann")];
+        let old = vec![row("2026-01-01 09:00:00", "Second", "A1")];
+        assert_eq!(pick(&fresh, &prizes, &old, "First", 0).unwrap()[1], "A1");
         let both = vec![row("t", "Second", "A1"), row("t", "Second", "B2")];
         assert!(pick(&people, &prizes, &both, "First", 0).is_err());
     }
