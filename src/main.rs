@@ -17,6 +17,10 @@ const OLD_TITLE: &str = "asw-event-title.txt"; // title file from earlier versio
 const TOKENS: &str = "asw-event-devices.txt"; // cookie token, staff id (phone that registered)
 const BG: &str = "asw-event-background.img"; // custom admin background image
 const MUSIC: &str = "asw-event-music.audio"; // custom background music
+                                             // Earlier rounds ("Quay tiếp"): same columns as the live files, prize names prefixed "R1 · ".
+const HIST_PRIZES: &str = "asw-event-history-prizes.txt";
+const HIST_WINNERS: &str = "asw-event-history-winners.txt";
+const HIST_ABSENT: &str = "asw-event-history-absent.txt";
 const HUB: &str = "asw-event-hub.img"; // custom image in the centre of the wheel
 const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped winners)
 
@@ -42,7 +46,10 @@ fn read(file: &str, cols: usize) -> Vec<Row> {
 
 /// Prizes in draw order; older files have no spins column, so it defaults to 1.
 fn prizes() -> Vec<Row> {
-    let mut v = read(PRIZES, 3);
+    prizes_in(PRIZES)
+}
+fn prizes_in(file: &str) -> Vec<Row> {
+    let mut v = read(file, 3);
     for p in &mut v {
         // Older files lack the later columns: spins defaults to 1, suspense to off.
         let mut rest = p[2].split('\t').map(str::to_string);
@@ -114,6 +121,31 @@ fn add_test_staff() -> std::io::Result<()> {
 }
 
 /// Drops test staff and any draw results that point at them.
+fn round() -> u32 {
+    setting("round").parse().unwrap_or(1).max(1)
+}
+
+/// "Quay tiếp": move this round's prizes, winners and absences into the history (prefixed
+/// "R<n> · ") and start an empty round. Registrations stay; earlier winners may win again.
+fn next_round() -> std::io::Result<()> {
+    let tag = |s: &str| format!("R{} · {s}", round());
+    for mut p in prizes() {
+        p[0] = tag(&p[0]);
+        append(
+            HIST_PRIZES,
+            &p.iter().map(String::as_str).collect::<Vec<_>>(),
+        )?;
+    }
+    for (live, hist) in [(WINNERS, HIST_WINNERS), (ABSENT, HIST_ABSENT)] {
+        for w in read(live, 3) {
+            append(hist, &[&w[0], &tag(&w[1]), &w[2]])?;
+        }
+        let _ = fs::remove_file(path(live));
+    }
+    write_all(PRIZES, &[])?;
+    set(&[("round", &(round() + 1).to_string())])
+}
+
 /// Remove a mistyped registration (and its phone's login) so the person can register again.
 fn delete_person(id: &str) -> std::io::Result<()> {
     for (file, col) in [(PEOPLE, 1), (ABSENT, 2), (TOKENS, 1)] {
@@ -278,16 +310,21 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         (Method::Get, "/") => req.respond(html(PHONE)),
         (Method::Get, "/me") => req.respond(json(phone_json(me.as_deref()))),
         (Method::Post, "/submit") => {
-            let (id, name) = (staff_id(&f("id")).unwrap_or_default(), f("name"));
+            let id = staff_id(&f("id")).unwrap_or_default();
+            // Only the Staff ID is required; without a name the ID stands in (editable later by the organiser).
+            let name = match f("name") {
+                n if n.is_empty() => id.clone(),
+                n => n,
+            };
             let ask_email = setting("ask_email") == "on";
             let email = if ask_email { f("email") } else { String::new() };
             let fail = |m: &str| json(format!("{{\"ok\":false,\"msg\":{}}}", js(m)));
             if !reg_open() {
                 return req.respond(fail("Registration is closed."));
             }
-            if id.is_empty() || name.is_empty() {
+            if id.is_empty() {
                 return req.respond(fail(
-                    "Please enter your full name and Staff ID number (at least 3 digits, e.g. 083).",
+                    "Please enter your Staff ID number (at least 3 digits, e.g. 083).",
                 ));
             }
             if ask_email && !valid_email(&email) {
@@ -353,6 +390,12 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("chars", &f("chars")),
                 ("theme", &f("theme")),
                 ("absent_secs", &f("absent_secs")),
+                ("repeat_win", &f("repeat_win")),
+                ("cont_mins", &f("cont_mins")),
+                (
+                    "cont_phrases",
+                    &phrases(&field(&body, "cont_phrases").unwrap_or_default()),
+                ),
                 (
                     "phrases",
                     &phrases(&field(&body, "phrases").unwrap_or_default()),
@@ -362,7 +405,11 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         }
         (Method::Post, "/person/delete") if local => {
             let id = f("id");
-            if read(WINNERS, 3).iter().any(|w| w[2] == id) {
+            if read(WINNERS, 3)
+                .iter()
+                .chain(&read(HIST_WINNERS, 3))
+                .any(|w| w[2] == id)
+            {
                 return req.respond(
                     Response::from_string(format!(
                         "{id} has already won a prize and cannot be deleted."
@@ -406,9 +453,18 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         (Method::Post, "/reset") if local => {
             // Keep a dated copy of the draw results instead of deleting them.
             let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-            for file in [WINNERS, ABSENT] {
+            for file in [WINNERS, ABSENT, HIST_PRIZES, HIST_WINNERS, HIST_ABSENT] {
                 let _ = fs::rename(path(file), path(&format!("{file}.{stamp}.bak")));
             }
+            set(&[("round", "1")])?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/repeat-win") if local => {
+            set(&[("repeat_win", if f("on") == "off" { "off" } else { "" })])?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/round/next") if local => {
+            next_round()?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/prize") if local => {
@@ -468,6 +524,16 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             }
             req.respond(Response::empty(204))
         }
+        (Method::Post, "/prize/spins") if local => {
+            // dir = +1 / -1: change how many times the wheel spins for this prize (1–5).
+            let mut all = prizes();
+            if let Some(p) = all.iter_mut().find(|p| p[0] == f("name")) {
+                let n = p[3].parse::<i32>().unwrap_or(1) + f("dir").parse::<i32>().unwrap_or(0);
+                p[3] = n.clamp(1, 5).to_string();
+                write_all(PRIZES, &all)?;
+            }
+            req.respond(Response::empty(204))
+        }
         (Method::Post, "/prize/delete") if local => {
             // Only prizes nobody has won yet, so results never point at a missing prize.
             let name = f("name");
@@ -487,9 +553,15 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 _ => next_prize(&prizes, &winners).unwrap_or_default(),
             };
             let absent = read(ABSENT, 3);
+            // Earlier rounds' winners may win again unless the organiser turned that off.
+            let past = if setting("repeat_win") == "off" {
+                read(HIST_WINNERS, 3)
+            } else {
+                Vec::new()
+            };
             let present: Vec<Row> = people()
                 .into_iter()
-                .filter(|r| !absent.iter().any(|a| a[2] == r[1]))
+                .filter(|r| !absent.iter().chain(&past).any(|a| a[2] == r[1]))
                 .collect();
             match pick(&present, &prizes, &winners, &prize, random()) {
                 Ok(p) => {
@@ -517,8 +589,27 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             req.respond(Response::empty(204))
         }
         (Method::Get, "/export") if local => {
-            let bytes = xlsx(&people(), &prizes(), &read(WINNERS, 3), &read(ABSENT, 3))
-                .map_err(std::io::Error::other)?;
+            // Every round of the day: history first, then the live round (tagged once there is history).
+            let live = |rows: Vec<Row>, col: usize| -> Vec<Row> {
+                let tagged = !read(HIST_PRIZES, 3).is_empty();
+                rows.into_iter()
+                    .map(|mut r| {
+                        if tagged {
+                            r[col] = format!("R{} · {}", round(), r[col]);
+                        }
+                        r
+                    })
+                    .collect()
+            };
+            let all =
+                |hist: Vec<Row>, cur: Vec<Row>| hist.into_iter().chain(cur).collect::<Vec<_>>();
+            let bytes = xlsx(
+                &people(),
+                &all(prizes_in(HIST_PRIZES), live(prizes(), 0)),
+                &all(read(HIST_WINNERS, 3), live(read(WINNERS, 3), 1)),
+                &all(read(HIST_ABSENT, 3), live(read(ABSENT, 3), 1)),
+            )
+            .map_err(std::io::Error::other)?;
             let name = chrono::Local::now().format("ASW-Event-%Y%m%d-%H%M.xlsx");
             req.respond(
                 Response::from_data(bytes)
@@ -780,6 +871,7 @@ fn phone_json(me: Option<&str>) -> String {
 /// Everything the admin page shows, polled every few seconds.
 fn state_json() -> String {
     let (people, prizes, winners, absent) = (people(), prizes(), read(WINNERS, 3), read(ABSENT, 3));
+    let hist = read(HIST_WINNERS, 3);
     let name_of = |id: &str| {
         people
             .iter()
@@ -792,11 +884,12 @@ fn state_json() -> String {
         .iter()
         .map(|r| {
             format!(
-                "{{\"id\":{},\"name\":{},\"time\":{},\"prizes\":[{}],\"absent\":{}}}",
+                "{{\"id\":{},\"name\":{},\"time\":{},\"prizes\":[{}],\"past\":[{}],\"absent\":{}}}",
                 js(&r[1]),
                 js(&r[2]),
                 js(r[0].get(11..16).unwrap_or("")),
                 list(won(&winners, &r[1])),
+                list(won(&hist, &r[1])),
                 absent.iter().any(|a| a[2] == r[1])
             )
         })
@@ -821,7 +914,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -839,6 +932,14 @@ fn state_json() -> String {
         mtime(MUSIC),
         mtime(HUB),
         setting("bg_video") == "on",
+        round(),
+        setting("repeat_win") != "off",
+        setting("cont_mins").parse::<u32>().unwrap_or(15).clamp(1, 120),
+        js(&setting("cont_phrases")),
+        hist.iter()
+            .map(|w| format!("{{\"prize\":{},\"id\":{},\"name\":{}}}", js(&w[1]), js(&w[2]), js(&name_of(&w[2]))))
+            .collect::<Vec<_>>()
+            .join(","),
         js(&setting("theme")),
         setting("absent_secs").parse::<u32>().unwrap_or(0).min(120),
         ppl.join(","),

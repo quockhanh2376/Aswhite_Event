@@ -62,8 +62,8 @@ input{width:100%;padding:13px;font:inherit;font-size:17px;border:1.5px solid #cb
   <form id="form">
     <label for="id">Staff ID <b>*</b></label>
     <div class="sid"><span>ASWVN</span><input id="id" name="id" required minlength="3" maxlength="10" pattern="[0-9]{3,10}" inputmode="numeric" placeholder="083" autocomplete="off" title="Numbers only, at least 3 digits"></div>
-    <label for="name">Full Name <b>*</b></label>
-    <input id="name" name="name" required maxlength="80" autocomplete="name">
+    <label for="name">Full Name <small>(optional)</small></label>
+    <input id="name" name="name" maxlength="80" autocomplete="name" placeholder="Optional – Staff ID is enough">
     <div id="emailBox" hidden><label for="email">Working Email <b>*</b></label>
     <input id="email" name="email" type="email" maxlength="80" autocomplete="email" inputmode="email" placeholder="name@company.com"></div>
     <button class="btn" id="submit">✔ Register Now</button>

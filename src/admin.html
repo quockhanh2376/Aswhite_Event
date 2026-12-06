@@ -34,6 +34,16 @@ body.bgonly #bgHint{animation:hint 4s forwards}@keyframes hint{0%,70%{opacity:1}
 .ribbon span{font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:32px;line-height:1;background:linear-gradient(180deg,#fff9c4,#ffd53d 48%,#ff9800);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #661700);display:inline-block;transform:skewX(8deg)}
 .header-gift{margin-left:16px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));transform:rotate(8deg)}
 .top-actions{display:flex;gap:10px}
+.shout{font-family:Montserrat,sans-serif;font-weight:900;font-size:1.6em;color:#dc2626;margin:.4em 0 .8em;animation:flash2 1s steps(2) infinite}
+@keyframes flash2{50%{opacity:.25}}
+#cont{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:99;text-align:center;pointer-events:auto;background:rgba(20,6,60,.72);border:4px solid #facc15;border-radius:26px;padding:12px 46px 16px;box-shadow:0 0 50px rgba(250,204,21,.6)}
+#cont .big{font-family:Montserrat,sans-serif;font-weight:900;font-size:clamp(40px,6vw,96px);line-height:1;color:#fde047;text-shadow:0 5px 0 #b91c1c,0 0 30px #f59e0b;animation:flash2 .8s steps(2) infinite}
+#cont .clock{font-family:Montserrat,sans-serif;font-weight:900;font-size:clamp(30px,4vw,64px);color:#fff;letter-spacing:3px}
+#cont .hint{font-weight:700;color:#e9d5ff}
+#cont .mini{position:absolute;right:10px;top:10px}
+.pop.thanks{min-width:min(60vw,900px)}
+.wlist{columns:2;column-gap:2em;text-align:left;max-height:45vh;overflow:auto;font-size:.95em;margin:.5em 0}
+.wlist div{break-inside:avoid;padding:2px 0}.wlist b{color:#b45309}
 .cd{margin-top:.6em;font-weight:800;color:#b91c1c;font-size:1.2em}
 .cd b{display:block;font-family:Montserrat,sans-serif;font-size:5em;line-height:1;color:#dc2626;text-shadow:0 4px 0 #fecaca;animation:cdpop 1s infinite}
 @keyframes cdpop{0%{transform:scale(1.25)}30%,100%{transform:scale(1)}}
@@ -105,6 +115,7 @@ tr.nextrow td{background:#e0f2fe}
 #prizeRows tr{cursor:grab}
 #prizeRows .grip{white-space:nowrap;color:#64748b}
 #prizeRows tr.dropat td{box-shadow:inset 0 3px 0 #2563eb}
+td.spins{white-space:nowrap}td.spins b{display:inline-block;min-width:1.4em;text-align:center}.mini:disabled{opacity:.3;cursor:default}
 .mini{padding:1px 6px;border-radius:5px;background:#e3e9ff;color:#2c385e;font-size:12px;margin-left:2px}
 .winner-cell{font-size:11.5px;line-height:1.25;font-weight:700}
 /* Staff list */
@@ -344,7 +355,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
           <label>Prize<input name="name" required maxlength="60" placeholder="First Prize"></label>
           <label>Value<input name="value" maxlength="60" placeholder="iPhone 16"></label>
           <label style="flex:.45">Qty<input name="qty" type="number" min="1" value="1" required></label>
-          <label style="flex:.45" title="Spin again automatically before stopping">Spins<select name="spins"><option>1</option><option>2</option><option>3</option></select></label>
+          <label style="flex:.45" title="Spin again automatically before stopping">Spins<select name="spins"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
           <label style="flex:.5" title="Slow, tense finish with drumroll and dimmed screen">Suspense<input type="checkbox" name="suspense" style="width:auto;margin-top:7px"></label>
         </form>
         <button class="add" form="prizeForm">＋ Add Prize</button>
@@ -435,6 +446,23 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
   </div>
 </div>
 
+<div class="overlay" id="more">
+  <div class="pop">
+    <h2>🎁 Các bạn muốn thêm giải thưởng, quay tiếp không?</h2>
+    <div class="shout">Quay tiếp không? Quay tiếp! Quay tiếp! 🔁</div>
+    <label class="check" style="justify-content:center;font-weight:700"><input type="checkbox" id="onlyNew"> Chỉ quay những người chưa trúng giải nào (only people who have not won yet)</label>
+    <div class="btns"><button class="next" onclick="contRound()">🔁 Quay tiếp</button><button class="skip" onclick="thanks()">👋 Lần sau</button></div>
+  </div>
+</div>
+<div id="cont" hidden><div class="big">QUAY TIẾP!</div><div class="clock" id="contClock">15:00</div><div class="hint">Add the new prizes in the Prizes table, then press Spin</div><button class="mini" onclick="stopCont()" title="Hide">✕</button></div>
+<div class="overlay" id="thanks" onclick="hide('thanks')">
+  <div class="pop thanks">
+    <h2>💖 Cảm ơn mọi người! 💖</h2>
+    <div class="shout">Hẹn gặp lại lần sau! 👋</div>
+    <div class="wlist" id="wlist"></div>
+    <div class="rule">Click anywhere to close</div>
+  </div>
+</div>
 <div class="overlay" id="settings">
   <form class="pop form" id="settingsForm">
     <h2>⚙ Settings</h2>
@@ -445,6 +473,10 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
       <label>Event theme (header text, optional)<input id="themeInput" maxlength="80" placeholder="e.g. Year End Party 2026 – Together We Shine"></label>
       <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
       <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
+      <h3>🔁 Quay tiếp (next round)</h3>
+      <label>Countdown when "Quay tiếp" is chosen (minutes)<input id="contMinsInput" type="number" min="1" max="120" step="1"></label>
+      <label class="check"><input type="checkbox" id="repeatInput"> Winners of earlier rounds can win again</label>
+      <label>"Quay tiếp" phrases for the mascots (one per line)<textarea id="contPhrasesInput"></textarea></label>
       <label>⏱ Absence countdown: seconds before an unconfirmed winner is skipped as absent (0 = off)<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label>
       <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
       <label>Background image or looping video (JPG/PNG/MP4/WebM, max 100 MB)<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
@@ -491,7 +523,7 @@ const nfc = o => new URLSearchParams([...new URLSearchParams(o)].map(([k, v]) =>
 // with the name along the radius and the font shrinking to fit the slice.
 let sliceIds = [], holdWheel = false, turning = false; // turning: the wheel is moving to the winner
 function wheelFromList() {
-  const pool = listPeople().filter(p => !p.prizes.length && !p.absent);
+  const pool = listPeople().filter(p => !p.prizes.length && !p.absent && (state.repeatWin || !p.past.length));
   if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
   drawWheel(pool.map(p => p.name), pool.map(p => p.id));
 }
@@ -557,7 +589,7 @@ function renderList(fresh) {
   };
   const html = people.map(row).join('');
   // Everyone not yet a winner and not marked absent is still in the draw.
-  $('count').textContent = `${state.people.filter(p => !p.prizes.length && !p.absent).length} / ${state.people.length}`;
+  $('count').textContent = `${state.people.filter(p => !p.prizes.length && !p.absent && (state.repeatWin || !p.past.length)).length} / ${state.people.length}`;
   $('rows').innerHTML = html;
   // Duplicate the rows when they overflow so the auto-scroll can loop seamlessly.
   const list = $('list');
@@ -598,7 +630,7 @@ function renderPrizes() {
   $('prizeRows').innerHTML = state.prizes.map((p, i) => {
     const done = p.winners.length >= p.qty, isNext = next && p.name === next.name;
     const del = p.winners.length ? '' : `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
-    return `<tr class="${isNext ? 'nextrow' : ''}" draggable="true" data-i="${i}" title="Drag to change the draw order"><td class="grip">⠿ ${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td>${p.spins > 1 ? p.spins + '×' : '1'}</td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
+    return `<tr class="${isNext ? 'nextrow' : ''}" draggable="true" data-i="${i}" title="Drag to change the draw order"><td class="grip">⠿ ${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td class="spins"><button class="mini" title="Fewer spins" onclick="prizeAct('spins','${i}','-1')" ${p.spins <= 1 ? 'disabled' : ''}>−</button><b>${p.spins}</b><button class="mini" title="More spins (spin again before stopping)" onclick="prizeAct('spins','${i}','1')" ${p.spins >= 5 ? 'disabled' : ''}>+</button></td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
       `<td style="white-space:nowrap"><button class="mini" title="Move up" onclick="prizeAct('move','${i}','up')">↑</button><button class="mini" title="Move down" onclick="prizeAct('move','${i}','down')">↓</button>${del}</td></tr>`;
   }).join('');
   sel.innerHTML = `<option value="">▶ Next in order${next ? ': ' + esc(next.name) : ' (all drawn)'}</option>` +
@@ -681,7 +713,7 @@ async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
-  holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
+  stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
   // The mascot show must never block the draw: give up on it after 12 s or on any error.
   try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
   requestAnimationFrame(follow); status('Spinning…');
@@ -728,7 +760,36 @@ async function spin() {
   cannons(); if (!cheerOn) playMusic(); status('✔ Ready'); load(true);
 }
 
-function closeResult() { stopCd(); hide('result'); holdWheel = false; load(true); }
+async function closeResult() {
+  stopCd(); hide('result'); holdWheel = false; await load(true);
+  // Last prize done: after ~5 s ask whether to add prizes and go on.
+  if (state.prizes.length && !nextPrize()) setTimeout(() => { if (!nextPrize() && !spinning) { $('onlyNew').checked = !state.repeatWin; show('more'); } }, 5000);
+}
+// "Quay tiếp": archive this round's prizes (results are kept for Excel), start an empty round,
+// and run a countdown while the organisers add new prizes.
+const DEFAULT_CONT = ['Quay tiếp! 🔁', 'Quay tiếp nào! 🎉', 'Quay thêm đi em chưa có giải! 😭', 'Tới luôn nhà tài trợ Bạch Kim ơi! 💎'];
+const contPhrases = () => state.contPhrases ? state.contPhrases.split('|') : DEFAULT_CONT;
+let contTimer = 0;
+async function contRound() {
+  hide('more');
+  // The choice made here is the same setting as "Winners of earlier rounds can win again".
+  await fetch('/repeat-win', {method: 'POST', body: new URLSearchParams({on: $('onlyNew').checked ? 'off' : ''})});
+  await fetch('/round/next', {method: 'POST'}); await load(true);
+  let left = state.contMins * 60;
+  const draw = () => $('contClock').textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  clearInterval(contTimer); $('cont').hidden = false; draw();
+  contTimer = setInterval(() => { if (--left <= 0) stopCont(); else draw(); }, 1000);
+  MS.forEach((m, i) => setTimeout(() => say(m, contPhrases()[i % contPhrases().length], 3500, true), i * 700));
+}
+function stopCont() { clearInterval(contTimer); contTimer = 0; $('cont').hidden = true; }
+// "Lần sau": thank-you screen with every winner of the day.
+function thanks() {
+  hide('more');
+  const cur = state.prizes.flatMap(p => p.winners.map(w => ({prize: (state.history.length ? `R${state.round} · ` : '') + p.name, ...w})));
+  $('wlist').innerHTML = [...state.history, ...cur].map(w => `<div><b>${esc(w.prize)}</b> – ${esc(w.name)} (${esc(w.id)})</div>`).join('') || '<div>—</div>';
+  show('thanks'); cannons(8);
+  if (mascotOn()) MS.forEach((m, i) => { act(m, 'cheer', 5000); setTimeout(() => say(m, ['Hẹn gặp lại lần sau! 👋', 'See you next time! 🎉', 'Cảm ơn mọi người! 💖'][i], 4500, true), i * 600); });
+}
 // Absence countdown: if nobody confirms the winner in N seconds, press Skip (absent) automatically.
 let cdTimer = 0;
 function stopCd() { clearInterval(cdTimer); cdTimer = 0; $('cd').hidden = true; }
@@ -745,6 +806,7 @@ function startCd() {
   }, 1000);
 }
 function hide(id) { $(id).classList.remove('show'); }
+function show(id) { $(id).classList.add('show'); }
 function status(t) { $('status').textContent = t; }
 
 function confetti() {
@@ -767,7 +829,7 @@ function fullscreen() {
 }
 
 function openSettings() {
-  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
+  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('contMinsInput').value = state.contMins; $('repeatInput').checked = state.repeatWin; $('contPhrasesInput').value = contPhrases().join('\n'); $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
   $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
@@ -784,7 +846,7 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), repeat_win: $('repeatInput').checked ? '' : 'off', cont_phrases: $('contPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
@@ -1025,7 +1087,7 @@ setInterval(() => {
     act(m, 'yeah', 900);
     const t = fresh(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']);
     if (t) say(m, t, 3500, true);
-  } else { const t = fresh(phraseList()); if (t) say(m, t, 3500); }
+  } else { const t = fresh(contTimer ? contPhrases() : phraseList()); if (t) say(m, t, 3500, !!contTimer); }
 }, 2500);
 // A phrase no other mascot is showing right now (null if all are in use), so two never say the same thing at once.
 function fresh(list) {
