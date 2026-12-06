@@ -988,7 +988,7 @@ function special(m) {
           const r = Math.random();
           if (r < 0.15) act(m, 'yeah', 900);
           else if (r < 0.25 && m.c !== 'gift') special(m);
-          else if (r < 0.36) { const two = Math.random() < 0.5; act(m, two ? 'flip2' : 'flip3', two ? 1300 : 1700); } // somersault 2 or 3 turns
+          else if (r < 0.36) flip(m);
           else if (r < 0.3) act(m, 'cheer', 1500);
           else if (r < 0.45) { m.dir = -m.dir; setTimeout(() => m.dir = -m.dir, 600); }
         }
@@ -1004,6 +1004,18 @@ function special(m) {
   }
   requestAnimationFrame(walk);
 })();
+// Somersault 2 or 3 turns: the mascot stops where it is, flips, then walks on.
+function flip(m) {
+  const two = Math.random() < 0.5, ms = two ? 1300 : 1700;
+  m.goal = null; m.rest = performance.now() + ms + 300;
+  act(m, two ? 'flip2' : 'flip3', ms);
+}
+// Every few seconds one idle mascot somersaults, so it is seen often, not only when it happens to stop.
+setInterval(() => {
+  if (!mascotOn() || spinning) return;
+  const idle = MS.filter(m => !m.busy && !m.target && !/flip|yeah|cheer|hoho|magic/.test(m.el.className));
+  if (idle.length && Math.random() < 0.7) flip(pick1(idle));
+}, 6000);
 setInterval(() => {
   if (!mascotOn()) return;
   const free = MS.filter(m => !m.busy && !m.bubble.classList.contains('show'));
