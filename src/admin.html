@@ -276,7 +276,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 .form .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 2.2em;align-items:start}
 .form h3{margin:1em 0 0;padding-bottom:.25em;border-bottom:2px solid #fde68a;font-size:1.05em;color:#7c2d12}
 .form .cols h3:first-child{margin-top:.4em}
-.form .three{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}.form .three label{white-space:nowrap;font-size:.92em}
+.form .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6em;align-items:stretch}.form .three label{font-size:.92em;display:flex;flex-direction:column;justify-content:space-between}.form .three select{min-width:0}
 @media (max-width:760px){.form .cols{grid-template-columns:1fr}}
 .form h2{text-transform:none;color:#1e1b4b}
 .form label{display:block;font-weight:700;margin-top:.8em}
@@ -681,13 +681,13 @@ async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
-  holdWheel = true; spinning = true; $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
+  holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
   // The mascot show must never block the draw: give up on it after 12 s or on any error.
   try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
   requestAnimationFrame(follow); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
-  if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); return status(text); }
+  if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); playMusic(); return status(text); }
   const [prize, id, name] = text.split('\t');
   wheelFromList(); turning = true;
   const at = Math.max(0, sliceIds.indexOf(id));
@@ -699,13 +699,12 @@ async function spin() {
   }
   if (p.suspense) {
     // Long, crawling finish with a drumroll and the screen dimmed around the wheel.
-    stopMusic(); document.body.classList.add('suspense');
+    document.body.classList.add('suspense');
     // 16 s: quick take-off, then a long smooth crawl so the last names creep past the pointer.
     turnTo(at, 14, 16, 'cubic-bezier(.12,.6,0,1)');
     setTimeout(() => drumroll(11), 5000); // roll from 5 s, loudest as the wheel stops at 16 s
     await wait(16200);
     document.body.classList.remove('suspense');
-    if (!cheerOn) playMusic();
   } else {
     turnTo(at, 11, 8);
     await wait(8200);
@@ -726,8 +725,7 @@ async function spin() {
     closeResult(); status('Skipped – spin again');
   };
   $('result').classList.add('show'); startCd(); confetti(); mascotCheer(name, prize); const final = !nextPrize(); celebrate(final); if (final) storm();
-  // The top prize is the last one in the draw order (smallest first, the top prize last).
-  if (prize === state.prizes[state.prizes.length - 1]?.name) cannons(); status('✔ Ready'); load(true);
+  cannons(); if (!cheerOn) playMusic(); status('✔ Ready'); load(true);
 }
 
 function closeResult() { stopCd(); hide('result'); holdWheel = false; load(true); }
@@ -816,11 +814,11 @@ function fold(on) {
   c.classList.toggle('folded', on); $('foldBtn').textContent = on ? '▼' : '▲';
 }
 // While spinning, flash the list row of the name under the pointer.
-// Suspense only: pointer flicks and clicks as each slice passes; throttled so it slows with the wheel.
+// The wheel's own sound: the pointer flicks and clicks as each slice passes; throttled so it slows with the wheel.
 let lastSlice = -1, lastTick = 0;
 function tick() {
   const now = performance.now();
-  if (!document.body.classList.contains('suspense') || now - lastTick < 70) return;
+  if (now - lastTick < 70) return;
   lastTick = now;
   const pt = document.querySelector('.pointer');
   pt.classList.add('tick'); setTimeout(() => pt.classList.remove('tick'), 60);
@@ -1088,7 +1086,8 @@ function tone(f, t, len, vol, type) {
   o.start(t); o.stop(t + len);
 }
 function playMusic() {
-  if (!musicOn || playing) return;
+  // While the wheel spins only its own sound plays; music returns once the winner is shown.
+  if (!musicOn || playing || spinning) return;
   playing = true; ctx();
   if (track === 'custom' && state.music) {
     customEl = customEl || new Audio();
@@ -1170,7 +1169,7 @@ function bgOnly(on) {
   if (on) setTimeout(() => addEventListener('pointerdown', () => bgOnly(false), {once: true}), 0);
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('bgonly')) bgOnly(false); });
-// Top prize: two cannons rise at the bottom corners and fire fireworks for a few seconds.
+// Every winner: two cannons rise at the bottom corners and fire fireworks for a few seconds.
 document.querySelector('#cannons .R').innerHTML = document.querySelector('#cannons .L').innerHTML.replace(/id="bronze"/, 'id="bronze2"').replace(/url\(#bronze\)/, 'url(#bronze2)');
 function boomSound(vol) {
   if (!cheerOn) return;
