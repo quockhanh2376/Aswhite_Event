@@ -460,7 +460,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             req.respond(Response::empty(204))
         }
         (Method::Post, "/repeat-win") if local => {
-            set(&[("repeat_win", if f("on") == "off" { "off" } else { "" })])?;
+            set(&[("repeat_win", if f("on") == "off" { "" } else { "on" })])?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/round/next") if local => {
@@ -554,7 +554,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             };
             let absent = read(ABSENT, 3);
             // Earlier rounds' winners may win again unless the organiser turned that off.
-            let past = if setting("repeat_win") == "off" {
+            let past = if setting("repeat_win") != "on" {
                 read(HIST_WINNERS, 3)
             } else {
                 Vec::new()
@@ -933,7 +933,7 @@ fn state_json() -> String {
         mtime(HUB),
         setting("bg_video") == "on",
         round(),
-        setting("repeat_win") != "off",
+        setting("repeat_win") == "on",
         setting("cont_mins").parse::<u32>().unwrap_or(15).clamp(1, 120),
         js(&setting("cont_phrases")),
         hist.iter()
