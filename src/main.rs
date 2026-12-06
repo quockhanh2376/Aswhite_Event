@@ -247,7 +247,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
     let url = req.url().split('?').next().unwrap_or("").to_string();
     // Uploads (raw bytes; an empty body removes the file) and their downloads.
     let file = match url.as_str() {
-        "/background" | "/bg" => Some((BG, 15 << 20)),
+        "/background" | "/bg" => Some((BG, 100 << 20)),
         "/music-upload" | "/music" => Some((MUSIC, 40 << 20)),
         "/hub-upload" | "/hub" => Some((HUB, 5 << 20)),
         _ => None,
@@ -256,6 +256,9 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         if *req.method() == Method::Post {
             let mut data = Vec::new();
             req.as_reader().take(max).read_to_end(&mut data)?;
+            if file == BG {
+                set(&[("bg_video", if is_video(&data) { "on" } else { "" })])?;
+            }
             if data.is_empty() {
                 let _ = fs::remove_file(path(file));
             } else {
@@ -263,8 +266,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             }
             return req.respond(Response::empty(204));
         }
-        let data = fs::read(path(file)).unwrap_or_default();
-        return send_bytes(req, &data);
+        return send_file(req, file);
     }
     let mut body = String::new();
     if *req.method() == Method::Post {
@@ -350,6 +352,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("ask_email", &f("ask_email")),
                 ("chars", &f("chars")),
                 ("theme", &f("theme")),
+                ("absent_secs", &f("absent_secs")),
                 (
                     "phrases",
                     &phrases(&field(&body, "phrases").unwrap_or_default()),
@@ -818,7 +821,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"theme\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -835,7 +838,9 @@ fn state_json() -> String {
         mtime(BG),
         mtime(MUSIC),
         mtime(HUB),
+        setting("bg_video") == "on",
         js(&setting("theme")),
+        setting("absent_secs").parse::<u32>().unwrap_or(0).min(120),
         ppl.join(","),
         prz.join(",")
     )
@@ -897,6 +902,44 @@ fn url_decode(s: &str) -> String {
 }
 
 /// Bytes with HTTP Range support: browsers need it to loop and seek audio.
+/// MP4 ("ftyp" box) or WebM (EBML header): the background is then played as a looping video.
+fn is_video(d: &[u8]) -> bool {
+    d.get(4..8) == Some(b"ftyp") || d.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
+}
+
+/// Serve an uploaded file, reading only the requested range (videos can be large).
+fn send_file(req: Request, file: &str) -> std::io::Result<()> {
+    use std::io::{Seek, SeekFrom};
+    let Ok(mut f) = fs::File::open(path(file)) else {
+        return req.respond(Response::empty(404));
+    };
+    let len = f.metadata()?.len() as usize;
+    let range = req
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("Range"))
+        .and_then(|h| byte_range(h.value.as_str(), len));
+    // shortcut: open-ended ranges are served in 8 MB chunks; the browser asks for the rest.
+    let (a, b, partial) = match range {
+        Some((a, b)) => (a, b.min(a + (8 << 20) - 1), true),
+        None => (0, len.saturating_sub(1), false),
+    };
+    let mut buf = vec![0; if len == 0 { 0 } else { b - a + 1 }];
+    f.seek(SeekFrom::Start(a as u64))?;
+    f.read_exact(&mut buf)?;
+    let res = Response::from_data(buf);
+    let res = if partial {
+        res.with_status_code(206)
+            .with_header(hdr("Content-Range", &format!("bytes {a}-{b}/{len}")))
+    } else {
+        res
+    };
+    req.respond(
+        res.with_header(hdr("Accept-Ranges", "bytes"))
+            .with_header(hdr("Cache-Control", "no-cache")),
+    )
+}
+
 fn send_bytes(req: Request, data: &[u8]) -> std::io::Result<()> {
     let range = req
         .headers()
@@ -1064,6 +1107,14 @@ mod tests {
     fn test_ids() {
         assert!(is_test("ASWVN99001") && is_test("ASWVN99050"));
         assert!(!is_test("ASWVN99051") && !is_test("ASWVN083") && !is_test("ASWVN099001"));
+    }
+
+    #[test]
+    fn video_sniff() {
+        assert!(is_video(b"\0\0\0\x20ftypisom"));
+        assert!(is_video(&[0x1A, 0x45, 0xDF, 0xA3, 1]));
+        assert!(!is_video(b"\x89PNG\r\n\x1a\n"));
+        assert!(!is_video(b""));
     }
 
     #[test]

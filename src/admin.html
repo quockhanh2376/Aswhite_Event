@@ -10,6 +10,9 @@
 html,body{height:100%;overflow:hidden}
 body{font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 50% 42%,#6833ff 0%,#32138c 42%,#17084a 85%,#0e0430 100%)}
 body::before{content:"";position:fixed;inset:-50%;background:repeating-conic-gradient(from 0deg,rgba(128,84,255,.14) 0deg 10deg,transparent 10deg 20deg);pointer-events:none}
+#bgVideo{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:-1;display:none}
+body.vid #bgVideo{display:block}body.vid::before{display:none}
+body.vid::after{content:"";position:fixed;inset:0;background:rgba(10,5,40,.3);z-index:-1;pointer-events:none}
 body.custom{background:linear-gradient(rgba(10,5,40,.35),rgba(10,5,40,.35)),var(--bg) center/cover no-repeat fixed}
 body.custom::before{display:none}
 .deco{position:fixed;inset:0;pointer-events:none;overflow:hidden}
@@ -31,6 +34,15 @@ body.bgonly #bgHint{animation:hint 4s forwards}@keyframes hint{0%,70%{opacity:1}
 .ribbon span{font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:32px;line-height:1;background:linear-gradient(180deg,#fff9c4,#ffd53d 48%,#ff9800);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #661700);display:inline-block;transform:skewX(8deg)}
 .header-gift{margin-left:16px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));transform:rotate(8deg)}
 .top-actions{display:flex;gap:10px}
+.cd{margin-top:.6em;font-weight:800;color:#b91c1c;font-size:1.2em}
+.cd b{display:block;font-family:Montserrat,sans-serif;font-size:5em;line-height:1;color:#dc2626;text-shadow:0 4px 0 #fecaca;animation:cdpop 1s infinite}
+@keyframes cdpop{0%{transform:scale(1.25)}30%,100%{transform:scale(1)}}
+#fw{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:103}
+#cannons .cannon{position:fixed;bottom:-6px;width:min(16vw,230px);z-index:104;pointer-events:none;transform:translateY(130%);transition:transform .7s cubic-bezier(.3,1.4,.6,1);filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+#cannons .L{left:1vw}#cannons .R{right:1vw;scale:-1 1}
+#cannons.on .cannon{transform:translateY(0)}
+#cannons .cannon.boom{animation:recoil .35s}
+@keyframes recoil{30%{translate:-14px 6px}}
 .theme{flex:1;margin:0 24px;text-align:center;font-family:Montserrat,sans-serif;font-weight:900;font-size:30px;line-height:1.15;color:#fff3b0;text-shadow:0 3px 0 #7b073b,0 6px 14px rgba(0,0,0,.55);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .btn-top{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;font-size:13.5px;font-weight:700;color:#fff;border:1.5px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.4);transition:transform .15s,filter .15s}
 .btn-top:hover{transform:translateY(-2px);filter:brightness(1.08)}
@@ -195,6 +207,10 @@ body.spinning .rim .bezel{animation:none}
 .mascot .armL{transform-origin:100% 50%}.mascot .armR{transform-origin:0 50%}
 .mascot.press .mbody{transform-origin:50% 100%;transform:rotate(14deg) scaleY(.88)}
 .mascot.press .armR{transform:rotate(55deg)}
+.mascot.flip2 .mbody{animation:flip2 1.3s ease-in-out}
+.mascot.flip3 .mbody{animation:flip3 1.7s ease-in-out}
+@keyframes flip2{0%,100%{translate:0 0;rotate:0deg}15%{translate:0 0;scale:1.1 .85}50%{translate:0 -110px;scale:1}100%{rotate:720deg}}
+@keyframes flip3{0%,100%{translate:0 0;rotate:0deg}12%{translate:0 0;scale:1.1 .85}50%{translate:0 -150px;scale:1}100%{rotate:1080deg}}
 .mascot.squash .mbody{transform-origin:50% 100%;transform:scale(1.15,.8)}
 .mascot.cheer .mbody{animation:hop .45s infinite}
 .mascot.cheer .armL{animation:clapL .3s infinite alternate}
@@ -218,7 +234,27 @@ body.spinning .rim .bezel{animation:none}
 .bubble{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%) scale(0);transform-origin:50% 100%;background:#fff;color:#1e1b4b;font-weight:800;font-size:17px;padding:10px 16px;border-radius:18px;border:3px solid #facc15;box-shadow:0 6px 16px rgba(0,0,0,.35);white-space:nowrap;transition:transform .25s}
 .bubble.show{transform:translateX(-50%) scale(1)}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:#facc15;border-bottom:0}
-.bubble.big{font-size:24px;padding:14px 22px;background:linear-gradient(180deg,#fffdf5,#fff3c4)}
+/* Each character has its own bubble shape; each of the 3 slots its own colours, so even 3 of the same character differ. */
+.mascot .bubble{background:var(--bb,#fff);color:var(--bt,#1e1b4b);border-color:var(--bc,#facc15)}
+.mascot .bubble::after{border-top-color:var(--bc,#facc15)}
+.mascot[data-slot="1"]{--bb:#ccfbf1;--bc:#14b8a6;--bt:#134e4a}
+.mascot[data-slot="2"]{--bb:#fce7f3;--bc:#ec4899;--bt:#831843}
+.mascot[data-c=santa]{--bb:#dc2626;--bc:#fff;--bt:#fff}
+.mascot[data-c=santa][data-slot="1"]{--bb:#15803d;--bc:#fff;--bt:#fff}
+.mascot[data-c=santa][data-slot="2"]{--bb:#fff;--bc:#dc2626;--bt:#b91c1c}
+.mascot[data-c=santa] .bubble{border-radius:22px;box-shadow:0 0 0 3px var(--bb),0 6px 16px rgba(0,0,0,.4)}
+.mascot[data-c=santa] .bubble::before{content:"❄";position:absolute;left:-12px;top:-14px;font-size:20px}
+.mascot[data-c=fairy]{--bb:#ede9fe;--bc:#a78bfa;--bt:#4c1d95}
+.mascot[data-c=fairy][data-slot="1"]{--bb:#e0f2fe;--bc:#38bdf8;--bt:#0c4a6e}
+.mascot[data-c=fairy][data-slot="2"]{--bb:#ffedd5;--bc:#fb923c;--bt:#7c2d12}
+.mascot[data-c=fairy] .bubble{border-radius:28px;box-shadow:0 0 18px var(--bc);font-style:italic}
+.mascot[data-c=fairy] .bubble::before{content:"✨";position:absolute;right:-14px;top:-14px;font-size:20px}
+.mascot[data-c=bee]{--bb:#fde047;--bc:#111827;--bt:#111827}
+.mascot[data-c=bee][data-slot="1"]{--bb:#fb923c;--bc:#111827;--bt:#111827}
+.mascot[data-c=bee][data-slot="2"]{--bb:#fef3c7;--bc:#92400e;--bt:#78350f}
+.mascot[data-c=bee] .bubble{border-radius:12px;box-shadow:4px 4px 0 var(--bc)}
+.mascot[data-c=bee] .bubble::before{content:"🍯";position:absolute;left:-14px;top:-14px;font-size:20px}
+.bubble.big{font-size:24px;padding:14px 22px}
 .b-shuffle.pressed,#spin.pressed{transform:translateY(6px) scale(.97)}
 .form{max-height:92vh;overflow:auto}
 .form textarea{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;font-size:14px;border:1.5px solid #cbd7f7;border-radius:9px;min-height:6.5em}
@@ -244,7 +280,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 @media (max-width:760px){.form .cols{grid-template-columns:1fr}}
 .form h2{text-transform:none;color:#1e1b4b}
 .form label{display:block;font-weight:700;margin-top:.8em}
-.form input[type=text],.form input:not([type]),.form input[type=file],.form select{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
+.form input[type=number],.form input[type=text],.form input:not([type]),.form input[type=file],.form select{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
 .form .two{display:flex;gap:.8em}.form .two label{flex:1}
 .check{display:flex!important;align-items:center;gap:.5em}
 .testbox{background:#fef3c7;border-radius:10px;padding:.7em;margin-top:.9em;display:flex;flex-wrap:wrap;gap:.5em;align-items:center}
@@ -358,7 +394,15 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
   </main>
 </div>
 
+<video id="bgVideo" autoplay muted loop playsinline></video>
 <div id="storm"></div>
+<canvas id="fw"></canvas>
+<div id="cannons">
+  <svg class="cannon L" viewBox="0 0 160 120"><g class="barrel"><rect x="40" y="38" width="104" height="30" rx="10" fill="url(#bronze)" stroke="#5b3a12" stroke-width="3" transform="rotate(-40 60 70)"/><rect x="128" y="34" width="14" height="38" rx="5" fill="#d4a24c" stroke="#5b3a12" stroke-width="3" transform="rotate(-40 60 70)"/></g>
+    <path d="M18 104L36 64H92L104 104Z" fill="#7c2d12" stroke="#431407" stroke-width="3"/><circle cx="48" cy="100" r="17" fill="#92400e" stroke="#431407" stroke-width="4"/><circle cx="48" cy="100" r="4" fill="#fde68a"/><circle cx="90" cy="100" r="17" fill="#92400e" stroke="#431407" stroke-width="4"/><circle cx="90" cy="100" r="4" fill="#fde68a"/>
+    <defs><linearGradient id="bronze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".5" stop-color="#d97706"/><stop offset="1" stop-color="#78350f"/></linearGradient></defs></svg>
+  <svg class="cannon R" viewBox="0 0 160 120"></svg>
+</div>
 <div id="bgHint">Click anywhere or press Esc to return</div>
 <div id="mlayer">
   <div class="mascot" id="mascot" hidden>
@@ -386,6 +430,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
     <div class="prize" id="rPrize"></div>
     <div class="who" id="rName"></div>
     <div class="id" id="rId"></div>
+    <div class="cd" id="cd" hidden>Not here? Auto skip in <b id="cdNum"></b></div>
     <div class="btns"><button class="next" onclick="closeResult()">Confirm Winner ▶</button><button class="skip" id="skipBtn">Skip (absent)</button><button class="test" id="testBtn" title="Practice spin: nothing is recorded">Skip (test)</button></div>
   </div>
 </div>
@@ -400,8 +445,9 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
       <label>Event theme (header text, optional)<input id="themeInput" maxlength="80" placeholder="e.g. Year End Party 2026 – Together We Shine"></label>
       <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
       <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
+      <label>⏱ Absence countdown: seconds before an unconfirmed winner is skipped as absent (0 = off)<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label>
       <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
-      <label>Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
+      <label>Background image or looping video (JPG/PNG/MP4/WebM, max 100 MB)<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
       <label>Wheel centre image / avatar (JPG/PNG, max 5 MB)<input id="hubInput" type="file" accept="image/*"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (Lucky Draw ★★★★★)</button>
@@ -478,8 +524,11 @@ async function load(force) {
   $('title').textContent = state.title; document.title = state.title;
   $('theme').textContent = state.theme || '';
   $('hubImg').hidden = !state.hub; if (state.hub) $('hubImg').src = `/hub?v=${state.hub}`;
-  document.body.classList.toggle('custom', !!state.bg);
-  if (state.bg) document.body.style.setProperty('--bg', `url('/bg?v=${state.bg}')`);
+  document.body.classList.toggle('custom', !!state.bg && !state.bgVideo);
+  document.body.classList.toggle('vid', !!state.bg && state.bgVideo);
+  if (state.bg && !state.bgVideo) document.body.style.setProperty('--bg', `url('/bg?v=${state.bg}')`);
+  const v = $('bgVideo'), src = state.bg && state.bgVideo ? `/bg?v=${state.bg}` : '';
+  if (v.getAttribute('src') !== src) { if (src) { v.src = src; v.play().catch(() => {}); } else { v.removeAttribute('src'); v.load(); } }
   const ids = new Set(state.people.map(p => p.id));
   const fresh = known ? state.people.filter(p => !known.has(p.id)) : [];
   known = ids;
@@ -667,19 +716,36 @@ async function spin() {
   $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
   $('skipBtn').disabled = false; $('testBtn').disabled = false;
   $('testBtn').onclick = async () => {
-    $('testBtn').disabled = true;
+    stopCd(); $('testBtn').disabled = true;
     await fetch('/undo', {method: 'POST', body: new URLSearchParams({prize, id})});
     closeResult(); status('Test spin – not recorded');
   };
   $('skipBtn').onclick = async () => {
-    $('skipBtn').disabled = true;
+    stopCd(); $('skipBtn').disabled = true;
     await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})});
     closeResult(); status('Skipped – spin again');
   };
-  $('result').classList.add('show'); confetti(); mascotCheer(name, prize); const final = !nextPrize(); celebrate(final); if (final) storm(); status('✔ Ready'); load(true);
+  $('result').classList.add('show'); startCd(); confetti(); mascotCheer(name, prize); const final = !nextPrize(); celebrate(final); if (final) storm();
+  // The top prize is the last one in the draw order (smallest first, the top prize last).
+  if (prize === state.prizes[state.prizes.length - 1]?.name) cannons(); status('✔ Ready'); load(true);
 }
 
-function closeResult() { hide('result'); holdWheel = false; load(true); }
+function closeResult() { stopCd(); hide('result'); holdWheel = false; load(true); }
+// Absence countdown: if nobody confirms the winner in N seconds, press Skip (absent) automatically.
+let cdTimer = 0;
+function stopCd() { clearInterval(cdTimer); cdTimer = 0; $('cd').hidden = true; }
+function startCd() {
+  stopCd();
+  let n = state.absentSecs;
+  if (!(n > 0)) return;
+  const show = () => { $('cdNum').textContent = n; const b = $('cdNum'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; };
+  $('cd').hidden = false; show();
+  cdTimer = setInterval(() => {
+    if (--n <= 0) { stopCd(); $('skipBtn').click(); return; }
+    show();
+    if (cheerOn && n <= 3) tone(880, ctx().currentTime, 0.12, 0.25, 'square');
+  }, 1000);
+}
 function hide(id) { $(id).classList.remove('show'); }
 function status(t) { $('status').textContent = t; }
 
@@ -703,7 +769,7 @@ function fullscreen() {
 }
 
 function openSettings() {
-  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
+  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
   $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
@@ -720,7 +786,7 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
@@ -733,7 +799,7 @@ async function setHub(file) {
   $('hubInput').value = ''; hide('settings'); load(true);
 }
 async function setBg(file) {
-  if (file && file.size > 15 * 1024 * 1024) return alert('Image is larger than 15 MB.');
+  if (file && file.size > 100 * 1024 * 1024) return alert('File is larger than 100 MB.');
   await fetch('/background', {method: 'POST', body: file || ''});
   $('bgInput').value = ''; hide('settings'); load(true);
 }
@@ -872,6 +938,7 @@ const MS = [[1, 0], [1.35, 200], [0.7, 90]].map(([s, hue], i) => {
   const el = i ? TPL.cloneNode(true) : TPL;
   if (i) { el.removeAttribute('id'); $('mlayer').appendChild(el); }
   const svg = el.querySelector('svg'); svg.setAttribute('width', 92 * s); svg.setAttribute('height', 108 * s);
+  el.dataset.slot = i;
   return {el, s, hue, c: 'gift', bubble: el.querySelector('.bubble'), x: 100 + i * 500, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, timer: 0};
 });
 const mascotOn = () => !!state.mascot;
@@ -923,6 +990,7 @@ function special(m) {
           const r = Math.random();
           if (r < 0.15) act(m, 'yeah', 900);
           else if (r < 0.25 && m.c !== 'gift') special(m);
+          else if (r < 0.36) { const two = Math.random() < 0.5; act(m, two ? 'flip2' : 'flip3', two ? 1300 : 1700); } // somersault 2 or 3 turns
           else if (r < 0.3) act(m, 'cheer', 1500);
           else if (r < 0.45) { m.dir = -m.dir; setTimeout(() => m.dir = -m.dir, 600); }
         }
@@ -1102,6 +1170,71 @@ function bgOnly(on) {
   if (on) setTimeout(() => addEventListener('pointerdown', () => bgOnly(false), {once: true}), 0);
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('bgonly')) bgOnly(false); });
+// Top prize: two cannons rise at the bottom corners and fire fireworks for a few seconds.
+document.querySelector('#cannons .R').innerHTML = document.querySelector('#cannons .L').innerHTML.replace(/id="bronze"/, 'id="bronze2"').replace(/url\(#bronze\)/, 'url(#bronze2)');
+function boomSound(vol) {
+  if (!cheerOn) return;
+  const a = ctx(), t = a.currentTime, buf = a.createBuffer(1, a.sampleRate * 0.6, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * 0.12));
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = vol;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
+}
+function cannons(secs = 7) {
+  const cv = $('fw'), g = cv.getContext('2d'), box = $('cannons');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const rockets = [], sparks = [], end = performance.now() + secs * 1000;
+  box.classList.add('on');
+  // Aim both barrels at the winner's name (or the screen centre) and burst the fireworks around it.
+  const G = 0.22 * innerHeight / 900;
+  const aim = () => {
+    const n = $('rName').getBoundingClientRect(), shown = $('result').classList.contains('show') && n.width;
+    return shown ? {x: n.left + n.width / 2, y: n.top + n.height / 2} : {x: innerWidth / 2, y: innerHeight * 0.35};
+  };
+  const gun = side => {
+    const el = box.children[side], r = el.getBoundingClientRect(), t = aim(), k = r.width / 160;
+    const px = side ? r.right - 60 * k : r.left + 60 * k, py = r.top + 70 * k;
+    const th = Math.max(-75, Math.min(-15, Math.atan2(t.y - py, Math.abs(t.x - px)) * 180 / Math.PI));
+    el.querySelector('.barrel').setAttribute('transform', `rotate(${(th + 40).toFixed(1)} 60 70)`);
+    const rad = th * Math.PI / 180;
+    return {el, t, x: px + (side ? -1 : 1) * 92 * k * Math.cos(rad), y: py + 92 * k * Math.sin(rad)};
+  };
+  setTimeout(() => { gun(0); gun(1); }, 50);
+  let side = 0, next = performance.now() + 800;
+  (function frame(now) {
+    if (now > next && now < end) {
+      // Fire from the muzzle of the left or right cannon, aimed up and toward the middle.
+      const {el, t, x, y} = gun(side);
+      // Peak exactly at a point around the name: vy from the height, vx from the time to get there.
+      const tx = t.x + (Math.random() - 0.5) * 520, ty = t.y - 90 - Math.random() * 200; // around and above the name, not on it
+      const vy = -Math.sqrt(2 * G * Math.max(60, y - ty)), steps = -vy / G;
+      rockets.push({x, y, vx: (tx - x) / steps, vy, hue: Math.random() * 360});
+      el.classList.remove('boom'); void el.offsetWidth; el.classList.add('boom'); boomSound(0.7);
+      side = 1 - side; next = now + 380 + Math.random() * 300;
+    }
+    // Fade instead of clear: sparks leave short glowing trails.
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const k = rockets[i]; k.x += k.vx; k.y += k.vy; k.vy += G;
+      g.fillStyle = `hsl(${k.hue},100%,80%)`; g.shadowColor = g.fillStyle; g.shadowBlur = 12; g.beginPath(); g.arc(k.x, k.y, 4.5, 0, 7); g.fill(); g.shadowBlur = 0;
+      if (k.vy >= 0) { // top of the climb: burst
+        rockets.splice(i, 1); boomSound(0.35);
+        g.fillStyle = 'rgba(255,255,230,.9)'; g.beginPath(); g.arc(k.x, k.y, 38, 0, 7); g.fill();
+        for (let j = 0; j < 110; j++) { const a = Math.random() * 6.283, v = (2 + Math.random() * 7) * innerHeight / 900; sparks.push({x: k.x, y: k.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, hue: k.hue + Math.random() * 40 - 20}); }
+      }
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.vx *= 0.98; s.vy = s.vy * 0.98 + 0.06; s.life -= 0.009;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      g.globalAlpha = s.life; g.fillStyle = `hsl(${s.hue},100%,${60 + s.life * 25}%)`;
+      g.beginPath(); g.arc(s.x, s.y, 2 + 3 * s.life, 0, 7); g.fill(); // big bright sparks: readable over the colourful wheel
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    if (now < end || rockets.length || sparks.length) requestAnimationFrame(frame);
+    else { g.clearRect(0, 0, cv.width, cv.height); box.classList.remove('on'); }
+  })(performance.now());
+}
 // Browsers only allow sound after the first click.
 addEventListener('pointerdown', playMusic);
 
