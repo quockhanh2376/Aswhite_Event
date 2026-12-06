@@ -259,8 +259,12 @@ fn main() {
     let admin = format!("http://127.0.0.1:{PORT}/admin");
     let server = match Server::http(("0.0.0.0", PORT)) {
         Ok(s) => s,
-        // Port busy: most likely already running, so just show its page.
-        Err(_) => return open(&admin),
+        // Port busy: usually an older copy still running in the background, which would make
+        // the browser show the old version. Stop it and take the port over.
+        Err(_) => match take_over_port() {
+            Some(s) => s,
+            None => return open(&admin),
+        },
     };
     // First run: 50 test staff so the draw can be tried at once (removed in Settings).
     if !path(PEOPLE).exists() {
@@ -281,6 +285,57 @@ fn main() {
     for req in server.incoming_requests() {
         let _ = handle(req);
     }
+}
+
+/// Stop whatever process is listening on PORT (found with netstat, so a renamed copy such as
+/// "asw-event (1).exe" is caught too), then bind again for up to 5 s.
+fn take_over_port() -> Option<Server> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("netstat")
+            .args(["-ano", "-p", "TCP"])
+            .creation_flags(NO_WINDOW)
+            .output()
+            .ok()?;
+        let me = std::process::id().to_string();
+        for pid in listening_pids(&String::from_utf8_lossy(&out.stdout), PORT) {
+            if pid != me {
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/PID", &pid, "/F"])
+                    .creation_flags(NO_WINDOW)
+                    .status();
+            }
+        }
+        for _ in 0..25 {
+            if let Ok(s) = Server::http(("0.0.0.0", PORT)) {
+                return Some(s);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+    None
+}
+
+/// PIDs in `netstat -ano` output that listen on the given TCP port.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn listening_pids(netstat: &str, port: u16) -> Vec<String> {
+    let suffix = format!(":{port}");
+    let mut v: Vec<String> = netstat
+        .lines()
+        .filter_map(|l| {
+            let c: Vec<&str> = l.split_whitespace().collect();
+            // The state word may be translated, so a 0-port foreign address also means listening.
+            (c.len() == 5
+                && c[0] == "TCP"
+                && c[1].ends_with(&suffix)
+                && (c[3] == "LISTENING" || c[2].ends_with(":0")))
+            .then(|| c[4].to_string())
+        })
+        .collect();
+    v.dedup();
+    v
 }
 
 fn open(url: &str) {
@@ -1007,7 +1062,10 @@ fn js(s: &str) -> String {
 }
 
 fn html(s: &str) -> Response<std::io::Cursor<Vec<u8>>> {
-    Response::from_string(s).with_header(hdr("Content-Type", "text/html; charset=utf-8"))
+    // no-store: after an update the browser must never show a cached old page.
+    Response::from_string(s)
+        .with_header(hdr("Content-Type", "text/html; charset=utf-8"))
+        .with_header(hdr("Cache-Control", "no-store"))
 }
 
 fn hdr(k: &str, v: &str) -> Header {
@@ -1200,6 +1258,12 @@ mod tests {
         assert_eq!(staff_id("aswvn083").unwrap(), "ASWVN083");
         assert_eq!(staff_id("83"), None);
         assert_eq!(staff_id("08a3"), None);
+    }
+
+    #[test]
+    fn netstat_parse() {
+        let out = "  Proto  Local Address   Foreign Address  State      PID\n  TCP    0.0.0.0:8090    0.0.0.0:0        LISTENING  4321\n  TCP    [::]:8090       [::]:0           LISTENING  4321\n  TCP    0.0.0.0:18090   0.0.0.0:0        LISTENING  99\n  TCP    192.168.1.2:8090 1.2.3.4:5000    ESTABLISHED 4321\n";
+        assert_eq!(listening_pids(out, 8090), ["4321"]);
     }
 
     #[test]

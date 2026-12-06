@@ -295,6 +295,8 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 .confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .form{text-align:left;font-size:15px;width:min(1080px,94vw)}
+.form>.btns{position:sticky;bottom:-4vh;margin:1em -4vw -4vh;padding:12px 0;background:linear-gradient(180deg,rgba(255,243,196,.85),#fff3c4);border-top:1.5px solid #fde68a;z-index:2}
+body:has(#settings.show) .mascot{visibility:hidden}
 .form .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 2.2em;align-items:start}
 .form h3{margin:1em 0 0;padding-bottom:.25em;border-bottom:2px solid #fde68a;font-size:1.05em;color:#7c2d12}
 .form .cols h3:first-child{margin-top:.4em}
@@ -494,7 +496,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
       <label>Wheel centre image / avatar (JPG/PNG, max 5 MB)<input id="hubInput" type="file" accept="image/*"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (Lucky Draw ★★★★★)</button>
       <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
-        <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff + 3 test prizes</button>
+        <button type="button" class="skip" onclick="testStaff('add')">Add 50 staff + 3 prizes</button>
         <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
     </div>
     <div>
