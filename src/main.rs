@@ -617,11 +617,13 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             req.respond(Response::empty(204))
         }
         (Method::Post, "/prize/delete") if local => {
-            // Only prizes nobody has won yet, so results never point at a missing prize.
+            // Its winners and absences go with it, so results never point at a missing prize.
             let name = f("name");
-            if !read(WINNERS, 3).iter().any(|w| w[1] == name) {
-                let all: Vec<Row> = prizes().into_iter().filter(|p| p[0] != name).collect();
-                write_all(PRIZES, &all)?;
+            let all: Vec<Row> = prizes().into_iter().filter(|p| p[0] != name).collect();
+            write_all(PRIZES, &all)?;
+            for file in [WINNERS, ABSENT] {
+                let rows: Vec<Row> = read(file, 3).into_iter().filter(|w| w[1] != name).collect();
+                write_all(file, &rows)?;
             }
             req.respond(Response::empty(204))
         }

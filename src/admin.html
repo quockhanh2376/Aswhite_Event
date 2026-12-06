@@ -106,7 +106,7 @@ body.asking #cont{top:3%}body.asking .mascot{pointer-events:none}body.asking #co
 .btn-reg i{width:11px;height:11px;background:#fff;border-radius:2px;flex-shrink:0}
 .card.folded .scan-body{display:none}
 .fold{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;width:30px;height:26px;font-size:13px;position:relative;z-index:1}
-#rows td.n,.winner-cell{white-space:nowrap}
+#rows td.n{white-space:nowrap}
 #rows tr.flash td{background:#fde047!important;color:#1e1b4b;transition:none}
 .url-bar{border-top:1px solid #e1e8fa;padding-top:7px;text-align:center;font-size:13px;font-weight:700;color:#1f2b4d}
 .credit{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:#7c3aed;margin-top:-4px}
@@ -122,6 +122,7 @@ body.asking #cont{top:3%}body.asking .mascot{pointer-events:none}body.asking #co
 tr.nextrow td{background:#e0f2fe}
 #prizeRows tr{cursor:grab}
 #prizeRows .grip{white-space:nowrap;color:#64748b}
+#prizeRows .grip .mini{margin-right:3px;color:#dc2626}
 #prizeRows tr.dropat td{box-shadow:inset 0 3px 0 #2563eb}
 td.spins{white-space:nowrap}td.spins b{display:inline-block;min-width:1.4em;text-align:center}.mini:disabled{opacity:.3;cursor:default}
 .mini{padding:1px 6px;border-radius:5px;background:#e3e9ff;color:#2c385e;font-size:12px;margin-left:2px}
@@ -232,7 +233,7 @@ body.spinning .rim .bezel{animation:none}
 @keyframes flip3{0%,100%{translate:0 0;rotate:0deg}12%{translate:0 0;scale:1.1 .85}50%{translate:0 -150px;scale:1}100%{rotate:1080deg}}
 .mascot.squash .mbody{transform-origin:50% 100%;transform:scale(1.15,.8)}
 .bezel.shake{animation:wshake .12s linear infinite}
-@keyframes wshake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(-5px,2px) rotate(-1.2deg)}50%{transform:translate(4px,-2px) rotate(1deg)}75%{transform:translate(-3px,-1px) rotate(-.6deg)}100%{transform:translate(0,0) rotate(0)}}
+@keyframes wshake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(-10px,4px) rotate(-2.5deg)}50%{transform:translate(9px,-4px) rotate(2.2deg)}75%{transform:translate(-7px,-2px) rotate(-1.4deg)}100%{transform:translate(0,0) rotate(0)}}
 .pullname{position:fixed;z-index:60;pointer-events:none;color:#fff;background:linear-gradient(180deg,#f43f5e,#be123c);border:2px solid #fde047;border-radius:10px;padding:2px 10px;font-weight:900;font-family:Inter,sans-serif;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .mascot.cheer .mbody{animation:hop .45s infinite}
 .mascot.cheer .armL{animation:clapL .3s infinite alternate}
@@ -371,7 +372,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
           <label style="flex:.5" title="Slow, tense finish with drumroll and dimmed screen">Suspense<input type="checkbox" name="suspense" style="width:auto;margin-top:7px"></label>
         </form>
         <button class="add" form="prizeForm">＋ Add Prize</button>
-        <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Spins</th><th title="Suspense">🥁</th><th>Winner</th><th></th></tr></thead><tbody id="prizeRows"></tbody></table></div>
+        <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Prize</th><th>Value</th><th>Qty</th><th>Spins</th><th title="Suspense">🥁</th><th>Winner</th></tr></thead><tbody id="prizeRows"></tbody></table></div>
       </div>
     </section>
 
@@ -534,7 +535,9 @@ const nfc = o => new URLSearchParams([...new URLSearchParams(o)].map(([k, v]) =>
 // Like wheelofnames.com: every staff member still in the draw gets a slice, in list order,
 // with the name along the radius and the font shrinking to fit the slice.
 let sliceIds = [], holdWheel = false, turning = false; // turning: the wheel is moving to the winner
+let pranking = false; // a prank has labels hidden: do not redraw the wheel under it
 function wheelFromList() {
+  if (pranking) return;
   const pool = listPeople().filter(p => !p.prizes.length && !p.absent && (state.repeatWin || !p.past.length));
   if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
   drawWheel(pool.map(p => p.name), pool.map(p => p.id));
@@ -641,9 +644,9 @@ function renderPrizes() {
   const sel = $('prize'), cur = sel.value, next = nextPrize();
   $('prizeRows').innerHTML = state.prizes.map((p, i) => {
     const done = p.winners.length >= p.qty, isNext = next && p.name === next.name;
-    const del = p.winners.length ? '' : `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
-    return `<tr class="${isNext ? 'nextrow' : ''}" draggable="true" data-i="${i}" title="Drag to change the draw order"><td class="grip">⠿ ${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td class="spins"><button class="mini" title="Fewer spins" onclick="prizeAct('spins','${i}','-1')" ${p.spins <= 1 ? 'disabled' : ''}>−</button><b>${p.spins}</b><button class="mini" title="More spins (spin again before stopping)" onclick="prizeAct('spins','${i}','1')" ${p.spins >= 5 ? 'disabled' : ''}>+</button></td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
-      `<td style="white-space:nowrap"><button class="mini" title="Move up" onclick="prizeAct('move','${i}','up')">↑</button><button class="mini" title="Move down" onclick="prizeAct('move','${i}','down')">↓</button>${del}</td></tr>`;
+    const del = `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
+    return `<tr class="${isNext ? 'nextrow' : ''}" draggable="true" data-i="${i}" title="Drag to change the draw order"><td class="grip">${del}⠿ ${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td class="spins"><button class="mini" title="Fewer spins" onclick="prizeAct('spins','${i}','-1')" ${p.spins <= 1 ? 'disabled' : ''}>−</button><b>${p.spins}</b><button class="mini" title="More spins (spin again before stopping)" onclick="prizeAct('spins','${i}','1')" ${p.spins >= 5 ? 'disabled' : ''}>+</button></td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
+      `</tr>`;
   }).join('');
   sel.innerHTML = `<option value="">▶ Next in order${next ? ': ' + esc(next.name) + (next.value ? ' – ' + esc(next.value) : '') : ' (all drawn)'}</option>` +
     state.prizes.filter(p => p.winners.length < p.qty).map(p => `<option value="${esc(p.name)}">${esc(p.name)}${p.value ? ' – ' + esc(p.value) : ''}</option>`).join('');
@@ -670,7 +673,7 @@ $('prizeRows').addEventListener('drop', async e => {
 $('prizeRows').addEventListener('dragend', () => { dragFrom = null; $('prizeRows').querySelectorAll('.dropat').forEach(r => r.classList.remove('dropat')); });
 async function prizeAct(act, i, dir) {
   const p = state.prizes[+i];
-  if (act === 'delete' && !confirm(`Delete prize "${p.name}"?`)) return;
+  if (act === 'delete' && !confirm(`Delete prize "${p.name}"?` + (p.winners.length ? `\nIts ${p.winners.length} winner(s) will be removed too and can win again.` : ''))) return;
   await fetch('/prize/' + act, {method: 'POST', body: new URLSearchParams({name: p.name, dir: dir || ''})});
   load(true);
 }
@@ -733,7 +736,7 @@ async function spin() {
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); playMusic(); return status(text); }
   const [prize, id, name] = text.split('\t');
-  wheelFromList(); turning = true;
+  pranking = false; wheelFromList(); turning = true;
   const at = Math.max(0, sliceIds.indexOf(id));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
   for (let k = 1; k < p.spins; k++) {
@@ -1119,17 +1122,23 @@ async function prank() {
   const free = MS.filter(m => !m.busy && !m.target);
   const quiet = () => mascotOn() && !spinning && !holdWheel && !contTimer && !document.querySelector('.overlay.show') && !document.body.classList.contains('bgonly');
   if (!quiet() || !free.length || $('wheel').querySelectorAll('text').length < 6) return;
-  const m = pick1(free), helper = pick1(free.filter(o => o !== m)) || m;
-  m.busy = true; helper.busy = true;
+  // Pull one name out, or shake off a third or a half; when every mascot joins in, all but 1–2 names fall.
+  const r = Math.random(), one = r < 0.2, all = r >= 0.75 && free.length > 1;
+  const m = pick1(free), shakers = all ? free : [m], helper = pick1(shakers.filter(o => o !== m)) || pick1(free.filter(o => o !== m)) || m;
+  shakers.concat(helper).forEach(o => o.busy = true); pranking = true;
   const sr = $('stage').getBoundingClientRect(), k = sr.width / 1600, wr = $('wheel').getBoundingClientRect();
   const side = Math.random() < 0.5;
-  // Stand against the wheel's rim, half way up, as if shaking it.
-  await runTo(m, ((side ? wr.left - 70 * m.s : wr.right - 22 * m.s) - sr.left) / k, (sr.bottom - wr.top - wr.height / 2) / k - 50 * m.s);
-  m.dir = side ? 1 : -1;
-  const bz = document.querySelector('.bezel'), texts = [...$('wheel').querySelectorAll('text')];
-  const one = Math.random() < 0.5; // pull one name out, or shake a few off
-  const drop = one ? [pick1(texts)] : texts.sort(() => Math.random() - 0.5).slice(0, Math.min(5, Math.ceil(texts.length / 6)));
-  bz.classList.add('shake'); act(m, 'cheer', 2600); say(m, pick1(one ? PULL : PRANK), 3800, true);
+  // Stand against the wheel's rim, half way up (left, right, then below it), as if shaking it.
+  const spot = (o, j) => j < 2
+    ? [(((side === !j) ? wr.left - 70 * o.s : wr.right - 22 * o.s) - sr.left) / k, (sr.bottom - wr.top - wr.height / 2) / k - 50 * o.s]
+    : [(wr.left + wr.width / 2 - sr.left) / k - 46 * o.s, (sr.bottom - wr.bottom) / k - 20];
+  await Promise.all(shakers.map((o, j) => runTo(o, ...spot(o, j)).then(() => { o.dir = j === 1 ? (side ? -1 : 1) : (side ? 1 : -1); })));
+  const bz = document.querySelector('.bezel'), texts = [...$('wheel').querySelectorAll('text')], n = texts.length;
+  const count = one ? 1 : all ? n - 1 - Math.floor(Math.random() * 2) : r < 0.45 ? Math.ceil(n / 3) : Math.ceil(n / 2);
+  const drop = texts.sort(() => Math.random() - 0.5).slice(0, count), most = all;
+  bz.classList.add('shake'); shakers.forEach(o => act(o, 'cheer', 3200));
+  if (all) shakers.filter(o => o !== m).forEach((o, i) => setTimeout(() => say(o, pick1(['Lắc nữa! Lắc nữa! 💪', 'Một, hai, ba... lắc! 🤪', 'Rớt hết đi nè! 😆']), 2500), 400 + i * 300));
+  say(m, one ? pick1(PULL) : most ? pick1(['Rớt gần hết rồi nè... còn vài bạn thôi, kakakak 🤣', 'Lắc mạnh cho còn 1, 2 bạn thôi nha... hehehe 😜']) : pick1(PRANK), 3800, true);
   // The floor spot where the names land, below the wheel on the mascot's side.
   const floorX = side ? wr.left + wr.width * .25 : wr.right - wr.width * .25, floorY = sr.bottom - 30;
   const fly = (d, x, y, rot, ms, ease) => { d.style.transition = `left ${ms}ms ${ease},top ${ms}ms ${ease},transform ${ms}ms ${ease}`; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`; };
@@ -1140,20 +1149,22 @@ async function prank() {
     d.style.fontSize = (+t.getAttribute('font-size') * wr.width / 200 * 1.2) + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${labelDeg(t)}deg)`;
     return d;
   });
+  // All of them fall within about 1.5 s, however many there are.
+  const gap = one ? 500 : Math.max(30, Math.min(350, 1500 / divs.length));
   for (let i = 0; i < divs.length; i++) {
-    await wait(one ? 500 : 350);
+    await wait(gap);
     drop[i].style.opacity = 0; document.body.appendChild(divs[i]); void divs[i].offsetWidth;
     if (one) { const mr = m.el.getBoundingClientRect(); fly(divs[i], mr.left + mr.width / 2, mr.top - 20, -8, 700, 'cubic-bezier(.3,1.3,.6,1)'); await wait(1300); }
-    fly(divs[i], floorX + (Math.random() * 120 - 60), floorY - i * 6, Math.random() * 60 - 30, 900, 'cubic-bezier(.5,0,.9,.6)');
+    fly(divs[i], floorX + (Math.random() - .5) * Math.min(wr.width * .8, 120 + divs.length * 12), floorY - Math.random() * 30, Math.random() * 60 - 30, 900, 'cubic-bezier(.5,0,.9,.6)');
   }
   await wait(900); bz.classList.remove('shake');
-  MS.filter(o => o !== m && o !== helper && !o.busy).forEach((o, i) => setTimeout(() => { act(o, 'yeah', 900); say(o, pick1(LAUGH), 1800); }, i * 400));
+  MS.filter(o => !shakers.includes(o) && o !== helper && !o.busy).forEach((o, i) => setTimeout(() => { act(o, 'yeah', 900); say(o, pick1(LAUGH), 1800); }, i * 400));
   await wait(1200);
   // The helper comes over, picks them up and carries them back to the wheel.
   if (helper !== m) say(helper, pick1(['Để em nhặt lại cho nha! 😇', 'Ai cũng có cơ hội hết nha! 💖', 'Hông được ăn gian đâu! 😤']), 3000, true);
   await runTo(helper, (floorX - sr.left) / k - 46 * helper.s, 0);
   act(helper, 'press', 500); await wait(450);
-  const carry = () => { const hr = helper.el.getBoundingClientRect(); divs.forEach((d, i) => fly(d, hr.left + hr.width / 2, hr.top - 14 - i * 18, 0, 250, 'linear')); };
+  const carry = () => { const hr = helper.el.getBoundingClientRect(); divs.forEach((d, i) => fly(d, hr.left + hr.width / 2 + (i % 3 - 1) * 14, hr.top - 14 - Math.min(i, 8) * 16, (i % 5 - 2) * 4, 250, 'linear')); };
   carry(); await wait(300);
   const tick = setInterval(carry, 120);
   await runTo(helper, ((side ? wr.left - 70 * helper.s : wr.right - 22 * helper.s) - sr.left) / k, (sr.bottom - wr.top - wr.height / 2) / k - 50 * helper.s);
@@ -1163,9 +1174,9 @@ async function prank() {
   await wait(650);
   divs.forEach(d => d.remove()); drop.forEach(t => t.style.opacity = '');
   act(helper, 'yeah', 900); say(helper, 'Trả lại đủ hết rồi nha! ✅', 2200);
-  m.busy = false; helper.busy = false;
+  shakers.concat(helper).forEach(o => o.busy = false); pranking = false; wheelFromList();
 }
-setInterval(() => prank().catch(console.error), 60000);
+setInterval(() => prank().catch(e => { console.error(e); pranking = false; MS.forEach(m => m.busy = false); }), 60000);
 // A phrase no other mascot is showing right now (null if all are in use), so two never say the same thing at once.
 function fresh(list) {
   const shown = MS.filter(o => o.bubble.classList.contains('show')).map(o => o.bubble.textContent);
