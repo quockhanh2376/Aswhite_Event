@@ -1129,7 +1129,7 @@ const labelDeg = t => +(/rotate\(([-\d.]+)/.exec(t.getAttribute('transform')) ||
 let prankJob = null; // {cancel(): Promise} while a prank is on screen
 async function prank() {
   const free = MS.filter(m => !m.busy && !m.target);
-  const quiet = () => mascotOn() && !spinning && !holdWheel && !contTimer && !document.querySelector('.overlay.show') && !document.body.classList.contains('bgonly');
+  const quiet = () => mascotOn() && !spinning && !holdWheel && !document.querySelector('.overlay.show') && !document.body.classList.contains('bgonly');
   if (prankJob || !quiet() || !free.length || $('wheel').querySelectorAll('text').length < 6) return;
   let off = false; const divs = [], drop = [], used = [];
   const fly = (d, x, y, rot, ms, ease) => { d.style.transition = `left ${ms}ms ${ease},top ${ms}ms ${ease},transform ${ms}ms ${ease},opacity ${ms}ms`; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`; };
@@ -1181,6 +1181,11 @@ async function prank() {
       }
       await step(900); bz.classList.remove('shake');
       await step(500);
+    }
+    // Only 1–2 names left: the wheel drifts half a turn on its own, as if spinning for real, while the rest lie on the floor.
+    if (drop.length >= n - 2) {
+      angle += 180; $('wheel').style.transition = 'transform 3.5s cubic-bezier(.3,.1,.2,1)'; $('wheel').style.transform = `rotate(${angle}deg)`;
+      say(pick1(used), pick1(['Ủa... nó tự quay kìa! 😱', 'Quay thử coi ai trúng nè... kakakak 🤣']), 3000, true);
     }
     MS.filter(o => !used.includes(o)).forEach((o, i) => setTimeout(() => { if (!off) { act(o, 'yeah', 900); say(o, pick1(LAUGH), 1800); } }, i * 400));
     await step([[3000, 2000], [5000, 3000], [8000, 4000]][lv].reduce((a, b) => a + Math.random() * b)); // 3–5, 5–8 or 8–12 s on the floor
