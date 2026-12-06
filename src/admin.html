@@ -232,7 +232,7 @@ body.spinning .rim .bezel{animation:none}
 @keyframes flip2{0%,100%{translate:0 0;rotate:0deg}15%{translate:0 0;scale:1.1 .85}50%{translate:0 -110px;scale:1}100%{rotate:720deg}}
 @keyframes flip3{0%,100%{translate:0 0;rotate:0deg}12%{translate:0 0;scale:1.1 .85}50%{translate:0 -150px;scale:1}100%{rotate:1080deg}}
 .mascot.squash .mbody{transform-origin:50% 100%;transform:scale(1.15,.8)}
-.bezel.shake{animation:wshake .12s linear infinite}
+.bezel.shake{animation:wshake .12s linear infinite}.bezel.shake.hard{animation-duration:.08s;scale:1.02}
 @keyframes wshake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(-10px,4px) rotate(-2.5deg)}50%{transform:translate(9px,-4px) rotate(2.2deg)}75%{transform:translate(-7px,-2px) rotate(-1.4deg)}100%{transform:translate(0,0) rotate(0)}}
 .pullname{position:fixed;z-index:60;pointer-events:none;color:#fff;background:linear-gradient(180deg,#f43f5e,#be123c);border:2px solid #fde047;border-radius:10px;padding:2px 10px;font-weight:900;font-family:Inter,sans-serif;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .mascot.cheer .mbody{animation:hop .45s infinite}
@@ -515,6 +515,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
         <label>Character 3 · small<select id="char2"></select></label>
       </div>
       <label>Mascot phrases (one per line, Vietnamese or English; leave empty for none)<textarea id="phrasesInput"></textarea></label>
+      <label>Phrases about winners (one per line; {name} = winner, {prize} = prize)<textarea id="winPhrasesInput"></textarea></label>
     </div>
     </div>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
@@ -786,6 +787,13 @@ async function closeResult() {
 // "Quay tiếp": archive this round's prizes (results are kept for Excel), start an empty round,
 // and run a countdown while the organisers add new prizes.
 const DEFAULT_CONT = ['Quay tiếp! 🔁', 'Quay tiếp nào! 🎉', 'Quay thêm đi em chưa có giải! 😭', 'Tới luôn nhà tài trợ Bạch Kim ơi! 💎'];
+const DEFAULT_WIN = ['Chúc mừng {name}! 🎉', '{name} nhớ chia Phương Anh nha! 😆', 'Chúc mừng {name} trúng {prize}! 🥳'];
+const winPhrases = () => state.winPhrases ? state.winPhrases.split('|') : DEFAULT_WIN;
+// A winner phrase filled in with a winner of this round (the given one, or a random one).
+function winLine(w) {
+  if (!w) { const all = state.prizes.flatMap(p => p.winners.map(x => ({name: x.name, prize: p.name}))); if (!all.length) return null; w = pick1(all); }
+  return pick1(winPhrases()).replaceAll('{name}', w.name).replaceAll('{prize}', w.prize);
+}
 const contPhrases = () => state.contPhrases ? state.contPhrases.split('|') : DEFAULT_CONT;
 let contTimer = 0;
 async function contRound() {
@@ -854,7 +862,7 @@ function fullscreen() {
 }
 
 function openSettings() {
-  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('contMinsInput').value = state.contMins; $('repeatInput').checked = state.repeatWin; $('contPhrasesInput').value = contPhrases().join('\n'); $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
+  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('contMinsInput').value = state.contMins; $('repeatInput').checked = state.repeatWin; $('contPhrasesInput').value = contPhrases().join('\n'); $('winPhrasesInput').value = winPhrases().join('\n'); $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
   $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
@@ -871,7 +879,7 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), repeat_win: $('repeatInput').checked ? 'on' : '', cont_phrases: $('contPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), repeat_win: $('repeatInput').checked ? 'on' : '', cont_phrases: $('contPhrasesInput').value.trim(), win_phrases: $('winPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
@@ -1065,7 +1073,7 @@ function special(m) {
         const minX = !c.classList.contains('folded') && !document.body.classList.contains('bgonly') ? (c.getBoundingClientRect().right - sr.left) / k + 10 : 10;
         m.goal = {x: minX + Math.random() * (1490 - minX), y: Math.random() * 680};
       }
-      const g = m.target || m.goal, speed = m.target ? 11 : 1.8 / Math.sqrt(m.s);
+      const g = m.target || m.goal, speed = m.target ? (m.slow ? 3.5 : 11) : 1.8 / Math.sqrt(m.s);
       const dx = g.x - m.x, dy = g.y - m.y, dist = Math.hypot(dx, dy);
       if (dist <= speed) {
         m.x = g.x; m.y = g.y;
@@ -1108,9 +1116,9 @@ setInterval(() => {
   const free = MS.filter(m => !m.busy && !m.bubble.classList.contains('show'));
   if (!free.length || Math.random() < 0.3) return;
   const m = pick1(free), won = state.prizes.some(p => p.winners.length);
-  if (won && Math.random() < 0.35) {
+  if (won && Math.random() < 0.45) {
     act(m, 'yeah', 900);
-    const t = fresh(['Yeahhhh! 🎉 Chúc mừng các bạn đã trúng giải!', 'Yeahhhh! 🎉 Congrats to all our winners!']);
+    const t = fresh([winLine(), winLine()].filter(Boolean));
     if (t) say(m, t, 3500, true);
   } else { const t = fresh(contTimer ? contPhrases() : phraseList()); if (t) say(m, t, 3500, !!contTimer); }
 }, 2500);
@@ -1138,7 +1146,10 @@ async function prank() {
     const sr = $('stage').getBoundingClientRect(), k = sr.width / 1600, wr = $('wheel').getBoundingClientRect();
     const bz = document.querySelector('.bezel'), texts = [...$('wheel').querySelectorAll('text')].sort(() => Math.random() - 0.5), n = texts.length;
     const side = Math.random() < 0.5, order = [...free].sort(() => Math.random() - 0.5);
-    const shakers = order.slice(0, 1 + Math.floor(Math.random() * Math.min(3, order.length)));
+    // Closer to the top prize: more mascots join in and the names stay down longer.
+    const lv = prankLevel(), want = [1 + Math.floor(Math.random() * 3), 2 + Math.floor(Math.random() * 2), Math.random() < 0.7 ? 3 : 2][lv];
+    const shakers = order.slice(0, Math.min(want, order.length));
+    bz.classList.toggle('hard', lv === 2);
     // How many names are down after 1, 2, 3 mascots: more mascots, more names; with three only 1–2 stay.
     const goal = [Math.ceil(n * 0.3), Math.ceil(n * 0.6), n - 1 - Math.floor(Math.random() * 2)];
     const spot = (o, j) => j < 2
@@ -1150,6 +1161,7 @@ async function prank() {
       ['Để em lắc phụ cho rớt thêm nè! 💪', 'Rớt thêm vài bạn nữa nè... kakakak 🤣'],
       ['Cả nhà cùng lắc! Còn 1, 2 bạn thôi nha... kakakak 🤣', 'Rớt gần hết rồi nè... hehehe 😜'],
     ];
+    if (lv === 2) talk[0] = ['Giải nhất nè! Rớt bớt cho dễ trúng nha... kakakak 😈', 'Giải lớn tới rồi! Lắc mạnh nè... hehehe 😈'];
     for (let j = 0; j < shakers.length; j++) {
       const o = shakers[j]; o.busy = true; used.push(o);
       await runTo(o, ...spot(o, j)); if (off) throw 'off';
@@ -1171,7 +1183,7 @@ async function prank() {
       await step(500);
     }
     MS.filter(o => !used.includes(o)).forEach((o, i) => setTimeout(() => { if (!off) { act(o, 'yeah', 900); say(o, pick1(LAUGH), 1800); } }, i * 400));
-    await step(3000 + Math.random() * 2000); // names stay on the floor 3–5 s
+    await step([[3000, 2000], [5000, 3000], [8000, 4000]][lv].reduce((a, b) => a + Math.random() * b)); // 3–5, 5–8 or 8–12 s on the floor
     // One of them picks them all up and carries them back.
     const helper = pick1(MS.filter(o => !o.busy || used.includes(o))); if (!used.includes(helper)) { helper.busy = true; used.push(helper); }
     say(helper, pick1(['Để em nhặt lại cho nha! 😇', 'Ai cũng có cơ hội hết nha! 💖', 'Hông được ăn gian đâu! 😤']), 3000, true);
@@ -1179,7 +1191,8 @@ async function prank() {
     act(helper, 'press', 500); await step(450);
     const carry = () => { const hr = helper.el.getBoundingClientRect(); divs.forEach((d, i) => fly(d, hr.left + hr.width / 2 + (i % 3 - 1) * 14, hr.top - 14 - Math.min(i, 8) * 16, (i % 5 - 2) * 4, 250, 'linear')); };
     carry(); const tick = setInterval(carry, 120);
-    try { await runTo(helper, ...spot(helper, 0)); } finally { clearInterval(tick); }
+    if (lv === 2) { helper.slow = true; say(helper, 'Từ từ... chưa trả đâu... hehehe 😏', 3500, true); }
+    try { await runTo(helper, ...spot(helper, 0)); } finally { clearInterval(tick); helper.slow = false; }
     if (off) throw 'off';
     await toWheel(600);
     act(helper, 'yeah', 900); say(helper, 'Trả lại đủ hết rồi nha! ✅', 2200);
@@ -1189,7 +1202,12 @@ async function prank() {
   }
   return job;
 }
-setInterval(() => prank(), 60000);
+// 0 normal, 1 hot (two prizes left), 2 tense (only the last prize left).
+function prankLevel() {
+  const left = state.prizes.filter(p => p.winners.length < p.qty).length;
+  return left === 1 ? 2 : left === 2 ? 1 : 0;
+}
+(function prankLoop() { prank(); setTimeout(prankLoop, [30000, 20000, 15000][prankLevel()]); })();
 // A phrase no other mascot is showing right now (null if all are in use), so two never say the same thing at once.
 function fresh(list) {
   const shown = MS.filter(o => o.bubble.classList.contains('show')).map(o => o.bubble.textContent);
@@ -1241,7 +1259,7 @@ async function mascotCheer(name, prize) {
   await Promise.all(MS.map((m, i) => runTo(m, 640 + i * 130, 0)));
   MS.forEach(m => m.el.classList.add('cheer'));
   say(MS[0], Math.random() < 0.5 ? `🎉 Chúc mừng ${name} trúng ${prize}!` : `🎉 Congratulations ${name}! You won ${prize}!`, 6000, true);
-  setTimeout(() => say(pick1(MS.slice(1)), pick1(['Yeahhhh! 🎉', 'Hoan hô! 👏', 'Woohoo! 🥳']), 3000), 1200);
+  setTimeout(() => say(pick1(MS.slice(1)), winLine({name, prize}), 3500, true), 1200);
   setTimeout(() => MS.forEach(m => { m.el.classList.remove('cheer'); m.busy = false; }), 6000);
 }
 

@@ -466,6 +466,10 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("repeat_win", &f("repeat_win")),
                 ("cont_mins", &f("cont_mins")),
                 (
+                    "win_phrases",
+                    &phrases(&field(&body, "win_phrases").unwrap_or_default()),
+                ),
+                (
                     "cont_phrases",
                     &phrases(&field(&body, "cont_phrases").unwrap_or_default()),
                 ),
@@ -1014,7 +1018,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -1036,6 +1040,7 @@ fn state_json() -> String {
         setting("repeat_win") == "on",
         setting("cont_mins").parse::<u32>().unwrap_or(15).clamp(1, 120),
         js(&setting("cont_phrases")),
+        js(&setting("win_phrases")),
         hist.iter()
             .map(|w| format!("{{\"prize\":{},\"id\":{},\"name\":{}}}", js(&w[1]), js(&w[2]), js(&name_of(&w[2]))))
             .collect::<Vec<_>>()
