@@ -491,7 +491,7 @@ const nfc = o => new URLSearchParams([...new URLSearchParams(o)].map(([k, v]) =>
 // with the name along the radius and the font shrinking to fit the slice.
 let sliceIds = [], holdWheel = false, turning = false; // turning: the wheel is moving to the winner
 function wheelFromList() {
-  const pool = listPeople().filter(p => !p.prizes.length);
+  const pool = listPeople().filter(p => !p.prizes.length && !p.absent);
   if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
   drawWheel(pool.map(p => p.name), pool.map(p => p.id));
 }
@@ -556,8 +556,8 @@ function renderList(fresh) {
     return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td class="acts"><button class="mini del" title="Edit name / Staff ID" onclick="editPerson(this,'${esc(p.id)}')">✎</button>${p.prizes.length ? '' : `<button class="mini del" title="Delete this registration (typed wrong) so they can register again" onclick="delPerson('${esc(p.id)}')">✕</button>`}</td></tr>`;
   };
   const html = people.map(row).join('');
-  // Everyone not yet a winner is still in the draw.
-  $('count').textContent = `${state.people.filter(p => !p.prizes.length).length} / ${state.people.length}`;
+  // Everyone not yet a winner and not marked absent is still in the draw.
+  $('count').textContent = `${state.people.filter(p => !p.prizes.length && !p.absent).length} / ${state.people.length}`;
   $('rows').innerHTML = html;
   // Duplicate the rows when they overflow so the auto-scroll can loop seamlessly.
   const list = $('list');
