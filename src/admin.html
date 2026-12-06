@@ -485,7 +485,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
       <label>Wheel centre image / avatar (JPG/PNG, max 5 MB)<input id="hubInput" type="file" accept="image/*"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (Lucky Draw ★★★★★)</button>
       <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
-        <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
+        <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff + 3 test prizes</button>
         <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
     </div>
     <div>
@@ -874,7 +874,7 @@ async function setBg(file) {
 }
 
 async function testStaff(action) {
-  if (action === 'remove' && !confirm('Remove all test staff and their draw results?')) return;
+  if (action === 'remove' && !confirm('Remove all test staff, test prizes and their draw results?')) return;
   await fetch('/test-staff', {method: 'POST', body: new URLSearchParams({action})});
   await load(true); $('testCount').textContent = state.tests;
 }

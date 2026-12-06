@@ -117,6 +117,18 @@ fn add_test_staff() -> std::io::Result<()> {
             append(PEOPLE, &[&now(), &id, &name])?;
         }
     }
+    // Test prizes, marked with TEST_PRIZE so "Remove test staff" can take them out again.
+    let have = prizes();
+    for (name, qty, value) in [
+        ("Giải Ba", "3", "Voucher Got It 200k"),
+        ("Giải Nhì", "2", "Vé xem phim Xmax"),
+        ("Giải Nhất", "1", "Voucher Spa 1tr"),
+    ] {
+        let name = format!("{TEST_PRIZE}{name}");
+        if !have.iter().any(|p| p[0] == name) {
+            append(PRIZES, &[&name, qty, value, "1", ""])?;
+        }
+    }
     Ok(())
 }
 
@@ -179,15 +191,21 @@ fn edit_person(old: &str, new: &str, name: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+const TEST_PRIZE: &str = "🧪 ";
+
 fn remove_test_staff() -> std::io::Result<()> {
     for (file, col) in [(PEOPLE, 1), (WINNERS, 2), (ABSENT, 2)] {
         let rows: Vec<Row> = read(file, 3)
             .into_iter()
-            .filter(|r| !is_test(&r[col]))
+            .filter(|r| !is_test(&r[col]) && !(file != PEOPLE && r[1].starts_with(TEST_PRIZE)))
             .collect();
         write_all(file, &rows)?;
     }
-    Ok(())
+    let rows: Vec<Row> = read(PRIZES, 3)
+        .into_iter()
+        .filter(|p| !p[0].starts_with(TEST_PRIZE))
+        .collect();
+    write_all(PRIZES, &rows)
 }
 
 fn epoch() -> u64 {
