@@ -476,6 +476,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
     <div class="rule">Click anywhere to close</div>
   </div>
 </div>
+<div id="ytBox" style="position:fixed;left:-400px;top:0;width:200px;height:120px;pointer-events:none"></div>
 <div class="overlay" id="settings">
   <form class="pop form" id="settingsForm">
     <h2>⚙ Settings</h2>
@@ -492,7 +493,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
       <label>"Quay tiếp" phrases for the mascots (one per line)<textarea id="contPhrasesInput"></textarea></label>
       <label>⏱ Absence countdown: seconds before an unconfirmed winner is skipped as absent (0 = off)<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label>
       <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
-      <label>Background image or looping video (JPG/PNG/MP4/WebM, max 100 MB)<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
+      <label>Background image or looping video (JPG/PNG/MP4/WebM, max 500 MB)<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
       <label>Wheel centre image / avatar (JPG/PNG, max 5 MB)<input id="hubInput" type="file" accept="image/*"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (Lucky Draw ★★★★★)</button>
@@ -503,8 +504,9 @@ body:has(#settings.show) .mascot{visibility:hidden}
     <div>
       <h3>🎵 Sound</h3>
       <label class="check"><input type="checkbox" id="musicInput"> Background music</label>
-      <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music (file below)</option></select></label>
-      <label>My music file (MP3, max 40 MB)<input id="musicFile" type="file" accept="audio/*"></label></div>
+      <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music / video file</option><option value="youtube">YouTube link</option></select></label>
+      <label>My music or video file (MP3/MP4/WebM, max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm"></label></div>
+      <label>YouTube link (only the sound plays; needs internet)<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..."></label>
       <div id="musicInfo" class="rule"></div>
       <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
       <h3>🎁 Mascots</h3>
@@ -864,7 +866,7 @@ function fullscreen() {
 function openSettings() {
   $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('contMinsInput').value = state.contMins; $('repeatInput').checked = state.repeatWin; $('contPhrasesInput').value = contPhrases().join('\n'); $('winPhrasesInput').value = winPhrases().join('\n'); $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
-  $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
+  $('ytInput').value = state.yt || ''; $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
   $('mascotInput').checked = state.mascot;
   $('emailInput').checked = state.askEmail;
@@ -878,8 +880,9 @@ $('settingsForm').onsubmit = async e => {
   cheerOn = $('cheerInput').checked;
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
+  if ($('ytInput').value.trim() && $('ytInput').value.trim() !== (state.yt || '')) $('trackInput').value = 'youtube';
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), repeat_win: $('repeatInput').checked ? 'on' : '', cont_phrases: $('contPhrasesInput').value.trim(), win_phrases: $('winPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, yt: $('ytInput').value.trim(), cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), repeat_win: $('repeatInput').checked ? 'on' : '', cont_phrases: $('contPhrasesInput').value.trim(), win_phrases: $('winPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
@@ -892,7 +895,7 @@ async function setHub(file) {
   $('hubInput').value = ''; hide('settings'); load(true);
 }
 async function setBg(file) {
-  if (file && file.size > 100 * 1024 * 1024) return alert('File is larger than 100 MB.');
+  if (file && file.size > 500 * 1024 * 1024) return alert('File is larger than 500 MB.');
   await fetch('/background', {method: 'POST', body: file || ''});
   $('bgInput').value = ''; hide('settings'); load(true);
 }
@@ -1287,6 +1290,7 @@ function playMusic() {
   // While the wheel spins only its own sound plays; music returns once the winner is shown.
   if (!musicOn || playing || spinning) return;
   playing = true; ctx();
+  if (track === 'youtube' && ytId(state.yt)) return ytPlay(ytId(state.yt));
   if (track === 'custom' && state.music) {
     customEl = customEl || new Audio();
     const src = '/music?v=' + state.music;
@@ -1303,7 +1307,31 @@ function playMusic() {
     step++;
   }, tr.tempo);
 }
-function stopMusic() { clearInterval(musicTimer); musicTimer = null; if (customEl) customEl.pause(); playing = false; }
+function stopMusic() { clearInterval(musicTimer); musicTimer = null; if (customEl) customEl.pause(); if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); playing = false; }
+// YouTube: a hidden player that only gives sound. Needs internet; without it nothing plays.
+let ytPlayer = null, ytWant = '';
+function ytId(url) {
+  const m = /(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/.exec(url || '');
+  return m ? m[1] : (/^[\w-]{11}$/.test(url || '') ? url : '');
+}
+function ytPlay(id) {
+  ytWant = id;
+  if (ytPlayer && ytPlayer.loadVideoById) {
+    if (ytPlayer.getVideoData && ytPlayer.getVideoData().video_id === id) ytPlayer.playVideo();
+    else ytPlayer.loadVideoById(id);
+    return;
+  }
+  if (window.YT) return;
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player('ytBox', {width: 200, height: 120, videoId: ytWant, playerVars: {autoplay: 1, playsinline: 1, controls: 0},
+      events: {onReady: e => { e.target.setVolume(100); if (playing && track === 'youtube') e.target.playVideo(); else e.target.pauseVideo(); },
+               onStateChange: e => { if (e.data === 0) e.target.playVideo(); }, // ended: loop
+               onError: () => { playing = false; status('YouTube could not play this link (no internet, or the video does not allow it).'); }}});
+  };
+  const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
+  sc.onerror = () => { playing = false; status('YouTube is not reachable (no internet?) – music is off.'); };
+  document.head.appendChild(sc);
+}
 function setMusic(on, t) {
   musicOn = on; track = t;
   try { localStorage.setItem('music', on ? 'on' : 'off'); localStorage.setItem('track', t); } catch {}
@@ -1356,7 +1384,7 @@ function thunder() {
   s.connect(f); f.connect(g); g.connect(a.destination); s.start();
 }
 async function setMusicFile(file) {
-  if (file && file.size > 40 * 1024 * 1024) return alert('Music file is larger than 40 MB.');
+  if (file && file.size > 500 * 1024 * 1024) return alert('Music file is larger than 500 MB.');
   await fetch('/music-upload', {method: 'POST', body: file || ''});
   $('musicFile').value = ''; await load(true); if (customEl) customEl.src = '';
 }

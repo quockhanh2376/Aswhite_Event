@@ -352,8 +352,8 @@ fn handle(mut req: Request) -> std::io::Result<()> {
     let url = req.url().split('?').next().unwrap_or("").to_string();
     // Uploads (raw bytes; an empty body removes the file) and their downloads.
     let file = match url.as_str() {
-        "/background" | "/bg" => Some((BG, 100 << 20)),
-        "/music-upload" | "/music" => Some((MUSIC, 40 << 20)),
+        "/background" | "/bg" => Some((BG, 500 << 20)),
+        "/music-upload" | "/music" => Some((MUSIC, 500 << 20)),
         "/hub-upload" | "/hub" => Some((HUB, 5 << 20)),
         _ => None,
     };
@@ -462,6 +462,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("ask_email", &f("ask_email")),
                 ("chars", &f("chars")),
                 ("theme", &f("theme")),
+                ("yt", &f("yt")),
                 ("absent_secs", &f("absent_secs")),
                 ("repeat_win", &f("repeat_win")),
                 ("cont_mins", &f("cont_mins")),
@@ -1018,7 +1019,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -1041,6 +1042,7 @@ fn state_json() -> String {
         setting("cont_mins").parse::<u32>().unwrap_or(15).clamp(1, 120),
         js(&setting("cont_phrases")),
         js(&setting("win_phrases")),
+        js(&setting("yt")),
         hist.iter()
             .map(|w| format!("{{\"prize\":{},\"id\":{},\"name\":{}}}", js(&w[1]), js(&w[2]), js(&name_of(&w[2]))))
             .collect::<Vec<_>>()
