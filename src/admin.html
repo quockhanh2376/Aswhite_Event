@@ -1165,7 +1165,7 @@ async function prank() {
   act(helper, 'yeah', 900); say(helper, 'Trả lại đủ hết rồi nha! ✅', 2200);
   m.busy = false; helper.busy = false;
 }
-setInterval(() => { if (Math.random() < 0.35) prank().catch(console.error); }, 40000);
+setInterval(() => prank().catch(console.error), 60000);
 // A phrase no other mascot is showing right now (null if all are in use), so two never say the same thing at once.
 function fresh(list) {
   const shown = MS.filter(o => o.bubble.classList.contains('show')).map(o => o.bubble.textContent);
