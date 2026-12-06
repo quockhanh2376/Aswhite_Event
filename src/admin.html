@@ -18,6 +18,9 @@ button{font-family:inherit;cursor:pointer;border:0}
 button:disabled{opacity:.6;cursor:default}
 [hidden]{display:none!important}
 /* The stage is laid out at 1600x900 and scaled to fit the screen (laptop or TV). */
+body.bgonly #stage,body.bgonly .overlay{visibility:hidden}
+#bgHint{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#fff;padding:8px 18px;border-radius:20px;font-weight:700;z-index:110;opacity:0;transition:opacity .6s;pointer-events:none}
+body.bgonly #bgHint{animation:hint 4s forwards}@keyframes hint{0%,70%{opacity:1}100%{opacity:0}}
 #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;margin:-450px 0 0 -800px;display:flex;flex-direction:column;padding:14px 22px 18px}
 .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .brand{display:flex;align-items:center;gap:14px}
@@ -28,6 +31,7 @@ button:disabled{opacity:.6;cursor:default}
 .ribbon span{font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:32px;line-height:1;background:linear-gradient(180deg,#fff9c4,#ffd53d 48%,#ff9800);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #661700);display:inline-block;transform:skewX(8deg)}
 .header-gift{margin-left:16px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));transform:rotate(8deg)}
 .top-actions{display:flex;gap:10px}
+.theme{flex:1;margin:0 24px;text-align:center;font-family:Montserrat,sans-serif;font-weight:900;font-size:30px;line-height:1.15;color:#fff3b0;text-shadow:0 3px 0 #7b073b,0 6px 14px rgba(0,0,0,.55);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .btn-top{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;font-size:13.5px;font-weight:700;color:#fff;border:1.5px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.4);transition:transform .15s,filter .15s}
 .btn-top:hover{transform:translateY(-2px);filter:brightness(1.08)}
 .g-green{background:linear-gradient(180deg,#27d980,#0d9c53);border-color:#7cffb7}
@@ -97,6 +101,11 @@ tr.nextrow td{background:#e0f2fe}
 .list:hover{overflow-y:auto}
 #rows td{font-size:13px}
 #rows td.sid{font-weight:800}
+#rows tr.editing{background:#fef9c3!important}
+#rows tr.editing input{font:inherit;font-weight:700;padding:.25em .45em;border:2px solid #6366f1;border-radius:7px;width:100%;min-width:0;background:#fff}
+#rows tr.editing td.sid{white-space:nowrap}#rows tr.editing .ed-id{width:5.5em}#rows tr.editing .pre{font-weight:800;color:#1d4ed8;margin-right:2px}
+#rows .ok{background:#16a34a;color:#fff}#rows .no{background:#94a3b8;color:#fff}
+#rows .ed-err{color:#dc2626;font-size:11px;font-weight:700;white-space:normal}#rows .ed-err:empty{display:none}
 #rows .del{opacity:.35}#rows td.acts{white-space:nowrap}#rows tr:hover .del{opacity:1;color:#dc2626}
 #rows tr:nth-child(even) td{background:#fbfcff}
 #rows tr.win td{background:#fb923c;color:#fff;font-weight:800}
@@ -139,7 +148,8 @@ body.spinning .rim .bezel{animation:none}
 .hub{position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe680,#f59e0b 55%,#92400e);padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 2px 4px rgba(255,255,255,.85);z-index:10}
 .hub-in{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#5c162e,#2b0714);border:2px solid #ffd54f;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .hub-text{font-family:Montserrat,sans-serif;font-weight:900;font-size:16px;line-height:1.05;color:#fff3b0;text-shadow:0 2px 4px rgba(0,0,0,.8)}
-.hub-stars{color:#ffd54f;font-size:11px;letter-spacing:2px;margin-top:2px}
+.hub-stars{color:#ffd54f;font-size:11px;letter-spacing:1px;margin-top:2px}
+.hub-in{position:relative;overflow:hidden}.hub-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .again{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Montserrat,sans-serif;font-size:44px;font-weight:900;text-shadow:0 0 18px #ff3d7f,0 4px 8px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;z-index:20}
 .again.show{opacity:1}
 .pedestal{margin-top:-22px;display:flex;flex-direction:column;align-items:center;z-index:2}
@@ -226,7 +236,12 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 .pointer{transform-origin:50% 25%;transition:transform .12s}
 .confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-.form{text-align:left;font-size:15px;width:min(640px,92vw)}
+.form{text-align:left;font-size:15px;width:min(1080px,94vw)}
+.form .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 2.2em;align-items:start}
+.form h3{margin:1em 0 0;padding-bottom:.25em;border-bottom:2px solid #fde68a;font-size:1.05em;color:#7c2d12}
+.form .cols h3:first-child{margin-top:.4em}
+.form .three{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}.form .three label{white-space:nowrap;font-size:.92em}
+@media (max-width:760px){.form .cols{grid-template-columns:1fr}}
 .form h2{text-transform:none;color:#1e1b4b}
 .form label{display:block;font-weight:700;margin-top:.8em}
 .form input[type=text],.form input:not([type]),.form input[type=file],.form select{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
@@ -249,9 +264,9 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
         </div>
       </div>
     </div>
+    <div class="theme" id="theme"></div>
     <div class="top-actions">
-      <button class="btn-top g-green" onclick="shuffle()">⇄ Shuffle</button>
-      <button class="btn-top g-blue" onclick="load(true)">⟳ Refresh</button>
+      <button class="btn-top g-blue" onclick="bgOnly(true)" title="Show only the background and the mascots (click anywhere or Esc to return)">🖼 Background</button>
       <button class="btn-top g-navy" onclick="location.href='/export'">⬇ Export Excel</button>
       <button class="btn-top g-navy" onclick="fullscreen()">⛶ Fullscreen</button>
       <button class="btn-top g-violet" onclick="openSettings()">⚙ Settings</button>
@@ -309,7 +324,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
         <div class="rim">
           <div class="leds" id="leds"></div>
           <div class="bezel"><svg id="wheel" viewBox="-100 -100 200 200"></svg></div>
-          <div class="hub"><div class="hub-in"><svg width="26" height="18" viewBox="0 0 28 20"><path d="M3 17L1 5L8 10L14 2L20 10L27 5L25 17H3Z" fill="#FACC15" stroke="#FEF08A" stroke-width="1.2"/></svg><div class="hub-text">LUCKY<br>DRAW</div><div class="hub-stars">★★★</div></div></div>
+          <div class="hub"><div class="hub-in"><svg width="26" height="18" viewBox="0 0 28 20"><path d="M3 17L1 5L8 10L14 2L20 10L27 5L25 17H3Z" fill="#FACC15" stroke="#FEF08A" stroke-width="1.2"/></svg><div class="hub-text">LUCKY<br>DRAW</div><div class="hub-stars">★★★★★</div><img id="hubImg" class="hub-img" alt="" hidden></div></div>
           <div class="again" id="again">🔁 One more spin!</div>
         </div>
         <div class="pedestal"><div class="neck"></div><div class="disc"></div></div>
@@ -344,6 +359,7 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 </div>
 
 <div id="storm"></div>
+<div id="bgHint">Click anywhere or press Esc to return</div>
 <div id="mlayer">
   <div class="mascot" id="mascot" hidden>
     <div class="bubble"></div>
@@ -377,27 +393,39 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 <div class="overlay" id="settings">
   <form class="pop form" id="settingsForm">
     <h2>⚙ Settings</h2>
-    <label>Event title<input id="titleInput" maxlength="80"></label>
-    <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
-    <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
-    <label class="check"><input type="checkbox" id="musicInput"> 🎵 Background music</label>
-    <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music (file below)</option></select></label>
-    <label>My music file (MP3, max 40 MB)<input id="musicFile" type="file" accept="audio/*"></label></div>
-    <div id="musicInfo" class="rule"></div>
-    <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
-    <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
-    <div style="display:flex;gap:.6em">
-      <label style="flex:1">Character 1 (normal)<select id="char0"></select></label>
-      <label style="flex:1">Character 2 (big)<select id="char1"></select></label>
-      <label style="flex:1">Character 3 (small)<select id="char2"></select></label>
+    <div class="cols">
+    <div>
+      <h3>🎪 Event</h3>
+      <label>Event title<input id="titleInput" maxlength="80"></label>
+      <label>Event theme (header text, optional)<input id="themeInput" maxlength="80" placeholder="e.g. Year End Party 2026 – Together We Shine"></label>
+      <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
+      <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
+      <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
+      <label>Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
+      <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
+      <label>Wheel centre image / avatar (JPG/PNG, max 5 MB)<input id="hubInput" type="file" accept="image/*"></label>
+      <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (Lucky Draw ★★★★★)</button>
+      <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
+        <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
+        <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
     </div>
-    <label class="check"><input type="checkbox" id="mascotInput"> 🎁 Animation: gift-box mascots press Spin and cheer winners</label>
-    <label>Mascot phrases (one per line, Vietnamese or English; leave empty for none)<textarea id="phrasesInput"></textarea></label>
-    <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
-      <button type="button" class="skip" onclick="testStaff('add')">Add 50 test staff</button>
-      <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
-    <label>Background image (JPG/PNG, max 15 MB)<input id="bgInput" type="file" accept="image/*"></label>
-    <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
+    <div>
+      <h3>🎵 Sound</h3>
+      <label class="check"><input type="checkbox" id="musicInput"> Background music</label>
+      <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music (file below)</option></select></label>
+      <label>My music file (MP3, max 40 MB)<input id="musicFile" type="file" accept="audio/*"></label></div>
+      <div id="musicInfo" class="rule"></div>
+      <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
+      <h3>🎁 Mascots</h3>
+      <label class="check"><input type="checkbox" id="mascotInput"> Animation: mascots press Spin and cheer winners</label>
+      <div class="three">
+        <label>Character 1 · normal<select id="char0"></select></label>
+        <label>Character 2 · big<select id="char1"></select></label>
+        <label>Character 3 · small<select id="char2"></select></label>
+      </div>
+      <label>Mascot phrases (one per line, Vietnamese or English; leave empty for none)<textarea id="phrasesInput"></textarea></label>
+    </div>
+    </div>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
   </form>
 </div>
@@ -448,6 +476,8 @@ async function load(force) {
     lastJson = text; state = JSON.parse(text.normalize('NFC'));
   } catch { return; }
   $('title').textContent = state.title; document.title = state.title;
+  $('theme').textContent = state.theme || '';
+  $('hubImg').hidden = !state.hub; if (state.hub) $('hubImg').src = `/hub?v=${state.hub}`;
   document.body.classList.toggle('custom', !!state.bg);
   if (state.bg) document.body.style.setProperty('--bg', `url('/bg?v=${state.bg}')`);
   const ids = new Set(state.people.map(p => p.id));
@@ -470,10 +500,11 @@ function listPeople() {
   return order ? order.map(id => byId[id]).filter(Boolean) : [...state.people].reverse();
 }
 function renderList(fresh) {
+  if (editing) return; // don't wipe a row being edited
   const people = listPeople();
   const row = (p, i) => {
     const cls = [p.absent ? 'away' : p.prizes.length ? 'win' : '', fresh.has(p.id) ? 'fresh' : ''].join(' ');
-    return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td class="acts"><button class="mini del" title="Edit name / Staff ID" onclick="editPerson('${esc(p.id)}')">✎</button>${p.prizes.length ? '' : `<button class="mini del" title="Delete this registration (typed wrong) so they can register again" onclick="delPerson('${esc(p.id)}')">✕</button>`}</td></tr>`;
+    return `<tr class="${cls}"><td>${i + 1}</td><td class="sid">${esc(p.id)}</td><td class="n">${esc(p.name)}</td><td>${esc(p.time)}</td><td class="acts"><button class="mini del" title="Edit name / Staff ID" onclick="editPerson(this,'${esc(p.id)}')">✎</button>${p.prizes.length ? '' : `<button class="mini del" title="Delete this registration (typed wrong) so they can register again" onclick="delPerson('${esc(p.id)}')">✕</button>`}</td></tr>`;
   };
   const html = people.map(row).join('');
   // Everyone not yet a winner is still in the draw.
@@ -484,17 +515,28 @@ function renderList(fresh) {
   if (list.scrollHeight > list.clientHeight + 4) $('rows').innerHTML = html + html.replace(/class="([^"]*)fresh/g, 'class="$1');
 }
 
-async function editPerson(id) {
-  const p = state.people.find(x => x.id === id);
+// Inline edit: the row turns into inputs; refresh and auto-scroll pause until saved or cancelled.
+let editing = null;
+function editPerson(btn, id) {
+  if (editing) cancelEdit();
+  const p = state.people.find(x => x.id === id), tr = btn.closest('tr');
   if (!p) return;
-  const sid = prompt(`Staff ID for ${p.name} (digits after ASWVN):`, p.id.replace(/^ASWVN/, ''));
-  if (sid === null) return;
-  const name = prompt('Full name:', p.name);
-  if (name === null) return;
-  const r = await fetch('/person/edit', {method: 'POST', body: nfc({old: id, id: sid.trim(), name: name.trim()})});
-  if (!r.ok) alert(await r.text());
-  load(true);
+  editing = id;
+  tr.classList.add('editing');
+  tr.cells[1].innerHTML = `<span class="pre">ASWVN</span><input class="ed-id" inputmode="numeric" maxlength="10" value="${esc(id.replace(/^ASWVN/, ''))}">`;
+  tr.cells[2].innerHTML = `<input class="ed-name" maxlength="80" value="${esc(p.name)}">`;
+  tr.cells[4].innerHTML = `<button class="mini ok" title="Save (Enter)" onclick="saveEdit(this)">✔</button><button class="mini no" title="Cancel (Esc)" onclick="cancelEdit()">✕</button>`;
+  tr.cells[2].insertAdjacentHTML('beforeend', '<div class="ed-err"></div>');
+  tr.querySelectorAll('input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') saveEdit(i); if (e.key === 'Escape') cancelEdit(); });
+  tr.querySelector('.ed-name').focus();
 }
+async function saveEdit(el) {
+  const tr = el.closest('tr'), id = tr.querySelector('.ed-id').value.trim(), name = tr.querySelector('.ed-name').value.trim();
+  const r = await fetch('/person/edit', {method: 'POST', body: nfc({old: editing, id, name})});
+  if (!r.ok) { tr.querySelector('.ed-err').textContent = await r.text(); return; }
+  editing = null; load(true);
+}
+function cancelEdit() { editing = null; renderList(new Set()); }
 async function delPerson(id) {
   const p = state.people.find(x => x.id === id);
   if (!p || !confirm(`Delete ${p.id} – ${p.name}?\nThey can scan the QR code and register again.`)) return;
@@ -547,7 +589,7 @@ async function prizeAct(act, i, dir) {
   list.ontouchstart = () => hover = true; list.ontouchend = () => setTimeout(() => hover = false, 4000);
   (function step() {
     const half = list.scrollHeight / 2;
-    if (!hover && !spinning && list.scrollHeight > list.clientHeight + 4) {
+    if (!hover && !spinning && !editing && list.scrollHeight > list.clientHeight + 4) {
       acc += 0.35; const px = Math.floor(acc); acc -= px;
       list.scrollTop += px;
       if (list.scrollTop >= half) list.scrollTop -= half;
@@ -611,7 +653,7 @@ async function spin() {
     stopMusic(); document.body.classList.add('suspense');
     // 16 s: quick take-off, then a long smooth crawl so the last names creep past the pointer.
     turnTo(at, 14, 16, 'cubic-bezier(.12,.6,0,1)');
-    setTimeout(drumroll, 8000);
+    setTimeout(() => drumroll(11), 5000); // roll from 5 s, loudest as the wheel stops at 16 s
     await wait(16200);
     document.body.classList.remove('suspense');
     if (!cheerOn) playMusic();
@@ -661,7 +703,7 @@ function fullscreen() {
 }
 
 function openSettings() {
-  $('titleInput').value = state.title; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
+  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
   $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
@@ -678,12 +720,18 @@ $('settingsForm').onsubmit = async e => {
   try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
+  if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
   hide('settings'); load(true);
 };
 
+async function setHub(file) {
+  if (file && file.size > 5 * 1024 * 1024) return alert('Image is larger than 5 MB.');
+  await fetch('/hub-upload', {method: 'POST', body: file || ''});
+  $('hubInput').value = ''; hide('settings'); load(true);
+}
 async function setBg(file) {
   if (file && file.size > 15 * 1024 * 1024) return alert('Image is larger than 15 MB.');
   await fetch('/background', {method: 'POST', body: file || ''});
@@ -862,7 +910,7 @@ function special(m) {
       if (!m.target && !m.goal) {
         // While the scan card is expanded, stay right of it so the QR code stays clear.
         const c = $('regCard'), sr = $('stage').getBoundingClientRect(), k = sr.width / 1600;
-        const minX = !c.classList.contains('folded') ? (c.getBoundingClientRect().right - sr.left) / k + 10 : 10;
+        const minX = !c.classList.contains('folded') && !document.body.classList.contains('bgonly') ? (c.getBoundingClientRect().right - sr.left) / k + 10 : 10;
         m.goal = {x: minX + Math.random() * (1490 - minX), y: Math.random() * 680};
       }
       const g = m.target || m.goal, speed = m.target ? 11 : 1.8 / Math.sqrt(m.s);
@@ -1020,19 +1068,19 @@ function bolt() {
   while (y < 100) { y += 6 + Math.random() * 10; x += Math.random() * 12 - 6; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
   return `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}" stroke="#fff" stroke-width="0.8" fill="none" filter="drop-shadow(0 0 2px #a5f3fc)"/></svg>`;
 }
-// Snare roll speeding up for ~8 s, then a bass hit as the wheel stops.
-function drumroll() {
+// Snare roll that speeds up and swells (quiet → loud, steepest at the end), then a bass hit as the wheel stops.
+function drumroll(len = 8) {
   if (!cheerOn) return;
-  const a = ctx(), t0 = a.currentTime + 0.05, len = 8;
+  const a = ctx(), t0 = a.currentTime + 0.05;
   const noise = a.createBuffer(1, a.sampleRate * 0.08, a.sampleRate), d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * 0.015));
   for (let t = 0; t < len;) {
     const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    s.buffer = noise; f.type = 'highpass'; f.frequency.value = 1200; g.gain.value = 0.25 + 0.5 * t / len;
+    s.buffer = noise; f.type = 'highpass'; f.frequency.value = 1200; g.gain.value = 0.05 + 0.95 * (t / len) ** 2.2;
     s.connect(f); f.connect(g); g.connect(a.destination); s.start(t0 + t);
-    t += 0.12 - 0.08 * t / len;
+    t += 0.13 - 0.095 * t / len;
   }
-  tone(60, t0 + len, 1.2, 0.6, 'sine'); tone(90, t0 + len, 0.6, 0.4, 'triangle');
+  tone(60, t0 + len, 1.4, 0.95, 'sine'); tone(90, t0 + len, 0.7, 0.6, 'triangle');
 }
 function thunder() {
   if (!cheerOn) return;
@@ -1047,6 +1095,13 @@ async function setMusicFile(file) {
   await fetch('/music-upload', {method: 'POST', body: file || ''});
   $('musicFile').value = ''; await load(true); if (customEl) customEl.src = '';
 }
+// Background mode: everything hidden except the background and the roaming mascots.
+function bgOnly(on) {
+  document.body.classList.toggle('bgonly', on);
+  // The click that opened it must not close it at once.
+  if (on) setTimeout(() => addEventListener('pointerdown', () => bgOnly(false), {once: true}), 0);
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('bgonly')) bgOnly(false); });
 // Browsers only allow sound after the first click.
 addEventListener('pointerdown', playMusic);
 

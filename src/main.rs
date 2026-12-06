@@ -17,6 +17,7 @@ const OLD_TITLE: &str = "asw-event-title.txt"; // title file from earlier versio
 const TOKENS: &str = "asw-event-devices.txt"; // cookie token, staff id (phone that registered)
 const BG: &str = "asw-event-background.img"; // custom admin background image
 const MUSIC: &str = "asw-event-music.audio"; // custom background music
+const HUB: &str = "asw-event-hub.img"; // custom image in the centre of the wheel
 const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped winners)
 
 type Row = Vec<String>;
@@ -248,6 +249,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
     let file = match url.as_str() {
         "/background" | "/bg" => Some((BG, 15 << 20)),
         "/music-upload" | "/music" => Some((MUSIC, 40 << 20)),
+        "/hub-upload" | "/hub" => Some((HUB, 5 << 20)),
         _ => None,
     };
     if let (Some((file, max)), true) = (file, local) {
@@ -347,6 +349,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("mascot", &f("mascot")),
                 ("ask_email", &f("ask_email")),
                 ("chars", &f("chars")),
+                ("theme", &f("theme")),
                 (
                     "phrases",
                     &phrases(&field(&body, "phrases").unwrap_or_default()),
@@ -815,7 +818,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"theme\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -831,6 +834,8 @@ fn state_json() -> String {
         js(&setting("remote")),
         mtime(BG),
         mtime(MUSIC),
+        mtime(HUB),
+        js(&setting("theme")),
         ppl.join(","),
         prz.join(",")
     )
