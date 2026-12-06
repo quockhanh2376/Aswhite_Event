@@ -728,6 +728,8 @@ async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
+  // A prank on screen: put every name back first, then shuffle, then spin.
+  if (prankJob) { spinning = true; await prankJob.cancel(); shuffle(); spinning = false; }
   stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
   // The mascot show must never block the draw: give up on it after 12 s or on any error.
   try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
@@ -1112,71 +1114,82 @@ setInterval(() => {
     if (t) say(m, t, 3500, true);
   } else { const t = fresh(contTimer ? contPhrases() : phraseList()); if (t) say(m, t, 3500, !!contTimer); }
 }, 2500);
-// Prank, just for fun: a mascot shakes the wheel and knocks names off (or pulls one out),
-// they drop to the floor, then another mascot picks them up and puts them back. The list never changes.
-const PRANK = ['Bỏ bớt một ít người cho dễ trúng hơn hen bạn... kakakak 😆', 'Rớt bớt vài bạn cho dễ trúng nè... kakakak 🤣', 'Lắc lắc cho bớt người nha... hehehe 😜'];
-const PULL = ['Rút bạn này ra nha... kakakak 😆', 'Bạn này hông được trúng đâu nha... hehehe 😜', 'Lấy bớt 1 bạn cho dễ trúng hen... kakakak 🤣'];
 const LAUGH = ['Kakakak 🤣', 'Hehehe 😆', 'Ối giời ơi 😱'];
 const labelDeg = t => +(/rotate\(([-\d.]+)/.exec(t.getAttribute('transform')) || [0, 0])[1] + angle;
+// One mascot shakes and some names fall, maybe a second joins and more fall, maybe all three and only 1–2 stay.
+// 3–5 s later one picks them all up and puts them back. Pressing Spin meanwhile puts them back at once.
+let prankJob = null; // {cancel(): Promise} while a prank is on screen
 async function prank() {
   const free = MS.filter(m => !m.busy && !m.target);
   const quiet = () => mascotOn() && !spinning && !holdWheel && !contTimer && !document.querySelector('.overlay.show') && !document.body.classList.contains('bgonly');
-  if (!quiet() || !free.length || $('wheel').querySelectorAll('text').length < 6) return;
-  // Pull one name out, or shake off a third or a half; when every mascot joins in, all but 1–2 names fall.
-  const r = Math.random(), one = r < 0.2, all = r >= 0.75 && free.length > 1;
-  const m = pick1(free), shakers = all ? free : [m], helper = pick1(shakers.filter(o => o !== m)) || pick1(free.filter(o => o !== m)) || m;
-  shakers.concat(helper).forEach(o => o.busy = true); pranking = true;
-  const sr = $('stage').getBoundingClientRect(), k = sr.width / 1600, wr = $('wheel').getBoundingClientRect();
-  const side = Math.random() < 0.5;
-  // Stand against the wheel's rim, half way up (left, right, then below it), as if shaking it.
-  const spot = (o, j) => j < 2
-    ? [(((side === !j) ? wr.left - 70 * o.s : wr.right - 22 * o.s) - sr.left) / k, (sr.bottom - wr.top - wr.height / 2) / k - 50 * o.s]
-    : [(wr.left + wr.width / 2 - sr.left) / k - 46 * o.s, (sr.bottom - wr.bottom) / k - 20];
-  await Promise.all(shakers.map((o, j) => runTo(o, ...spot(o, j)).then(() => { o.dir = j === 1 ? (side ? -1 : 1) : (side ? 1 : -1); })));
-  const bz = document.querySelector('.bezel'), texts = [...$('wheel').querySelectorAll('text')], n = texts.length;
-  const count = one ? 1 : all ? n - 1 - Math.floor(Math.random() * 2) : r < 0.45 ? Math.ceil(n / 3) : Math.ceil(n / 2);
-  const drop = texts.sort(() => Math.random() - 0.5).slice(0, count), most = all;
-  bz.classList.add('shake'); shakers.forEach(o => act(o, 'cheer', 3200));
-  if (all) shakers.filter(o => o !== m).forEach((o, i) => setTimeout(() => say(o, pick1(['Lắc nữa! Lắc nữa! 💪', 'Một, hai, ba... lắc! 🤪', 'Rớt hết đi nè! 😆']), 2500), 400 + i * 300));
-  say(m, one ? pick1(PULL) : most ? pick1(['Rớt gần hết rồi nè... còn vài bạn thôi, kakakak 🤣', 'Lắc mạnh cho còn 1, 2 bạn thôi nha... hehehe 😜']) : pick1(PRANK), 3800, true);
-  // The floor spot where the names land, below the wheel on the mascot's side.
-  const floorX = side ? wr.left + wr.width * .25 : wr.right - wr.width * .25, floorY = sr.bottom - 30;
-  const fly = (d, x, y, rot, ms, ease) => { d.style.transition = `left ${ms}ms ${ease},top ${ms}ms ${ease},transform ${ms}ms ${ease}`; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`; };
-  const divs = drop.map(t => {
-    const b = t.getBoundingClientRect(), d = document.createElement('div');
-    d.className = 'pullname'; d.textContent = t.textContent;
-    d.style.left = (b.left + b.width / 2) + 'px'; d.style.top = (b.top + b.height / 2) + 'px';
-    d.style.fontSize = (+t.getAttribute('font-size') * wr.width / 200 * 1.2) + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${labelDeg(t)}deg)`;
-    return d;
-  });
-  // All of them fall within about 1.5 s, however many there are.
-  const gap = one ? 500 : Math.max(30, Math.min(350, 1500 / divs.length));
-  for (let i = 0; i < divs.length; i++) {
-    await wait(gap);
-    drop[i].style.opacity = 0; document.body.appendChild(divs[i]); void divs[i].offsetWidth;
-    if (one) { const mr = m.el.getBoundingClientRect(); fly(divs[i], mr.left + mr.width / 2, mr.top - 20, -8, 700, 'cubic-bezier(.3,1.3,.6,1)'); await wait(1300); }
-    fly(divs[i], floorX + (Math.random() - .5) * Math.min(wr.width * .8, 120 + divs.length * 12), floorY - Math.random() * 30, Math.random() * 60 - 30, 900, 'cubic-bezier(.5,0,.9,.6)');
+  if (prankJob || !quiet() || !free.length || $('wheel').querySelectorAll('text').length < 6) return;
+  let off = false; const divs = [], drop = [], used = [];
+  const fly = (d, x, y, rot, ms, ease) => { d.style.transition = `left ${ms}ms ${ease},top ${ms}ms ${ease},transform ${ms}ms ${ease},opacity ${ms}ms`; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`; };
+  const toWheel = async ms => {
+    const c = $('wheel').getBoundingClientRect();
+    divs.forEach(d => { fly(d, c.left + c.width / 2, c.top + c.height / 2, 0, ms, 'ease-in'); d.style.opacity = '0'; });
+    await wait(ms + 50);
+  };
+  const finish = () => { divs.forEach(d => d.remove()); drop.forEach(t => t.style.opacity = ''); used.forEach(o => o.busy = false); pranking = false; prankJob = null; wheelFromList(); };
+  const job = prankJob = { cancel: async () => { if (off) return; off = true; used.forEach(o => { o.bubble.classList.remove('show'); o.el.classList.remove('cheer'); }); document.querySelector('.bezel').classList.remove('shake'); await toWheel(500); finish(); } };
+  const step = async ms => { await wait(ms); if (off) throw 'off'; };
+  try {
+    pranking = true;
+    const sr = $('stage').getBoundingClientRect(), k = sr.width / 1600, wr = $('wheel').getBoundingClientRect();
+    const bz = document.querySelector('.bezel'), texts = [...$('wheel').querySelectorAll('text')].sort(() => Math.random() - 0.5), n = texts.length;
+    const side = Math.random() < 0.5, order = [...free].sort(() => Math.random() - 0.5);
+    const shakers = order.slice(0, 1 + Math.floor(Math.random() * Math.min(3, order.length)));
+    // How many names are down after 1, 2, 3 mascots: more mascots, more names; with three only 1–2 stay.
+    const goal = [Math.ceil(n * 0.3), Math.ceil(n * 0.6), n - 1 - Math.floor(Math.random() * 2)];
+    const spot = (o, j) => j < 2
+      ? [(((side === !j) ? wr.left - 70 * o.s : wr.right - 22 * o.s) - sr.left) / k, (sr.bottom - wr.top - wr.height / 2) / k - 50 * o.s]
+      : [(wr.left + wr.width / 2 - sr.left) / k - 46 * o.s, (sr.bottom - wr.bottom) / k - 20];
+    const floorX = side ? wr.left + wr.width * .25 : wr.right - wr.width * .25, floorY = sr.bottom - 30;
+    const talk = [
+      ['Bỏ bớt một ít người cho dễ trúng hơn hen bạn... kakakak 😆', 'Lắc lắc cho bớt người nha... hehehe 😜'],
+      ['Để em lắc phụ cho rớt thêm nè! 💪', 'Rớt thêm vài bạn nữa nè... kakakak 🤣'],
+      ['Cả nhà cùng lắc! Còn 1, 2 bạn thôi nha... kakakak 🤣', 'Rớt gần hết rồi nè... hehehe 😜'],
+    ];
+    for (let j = 0; j < shakers.length; j++) {
+      const o = shakers[j]; o.busy = true; used.push(o);
+      await runTo(o, ...spot(o, j)); if (off) throw 'off';
+      o.dir = j === 1 ? (side ? -1 : 1) : (side ? 1 : -1);
+      bz.classList.add('shake'); shakers.slice(0, j + 1).forEach(s => act(s, 'cheer', 2000)); say(o, pick1(talk[j]), 3000, true);
+      // This round's names fall within about 1.5 s.
+      const now = texts.slice(drop.length, goal[j]), gap = Math.max(30, Math.min(300, 1500 / Math.max(1, now.length)));
+      for (const t of now) {
+        await step(gap);
+        const b = t.getBoundingClientRect(), d = document.createElement('div');
+        d.className = 'pullname'; d.textContent = t.textContent;
+        const h = Math.floor(Math.random() * 360); d.style.background = `linear-gradient(180deg,hsl(${h} 85% 58%),hsl(${h} 80% 40%))`;
+        d.style.left = (b.left + b.width / 2) + 'px'; d.style.top = (b.top + b.height / 2) + 'px';
+        d.style.fontSize = (+t.getAttribute('font-size') * wr.width / 200 * 1.2) + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${labelDeg(t)}deg)`;
+        t.style.opacity = 0; drop.push(t); divs.push(d); document.body.appendChild(d); void d.offsetWidth;
+        fly(d, floorX + (Math.random() - .5) * Math.min(wr.width * .8, 120 + n * 10), floorY - Math.random() * 30, Math.random() * 60 - 30, 900, 'cubic-bezier(.5,0,.9,.6)');
+      }
+      await step(900); bz.classList.remove('shake');
+      await step(500);
+    }
+    MS.filter(o => !used.includes(o)).forEach((o, i) => setTimeout(() => { if (!off) { act(o, 'yeah', 900); say(o, pick1(LAUGH), 1800); } }, i * 400));
+    await step(3000 + Math.random() * 2000); // names stay on the floor 3–5 s
+    // One of them picks them all up and carries them back.
+    const helper = pick1(MS.filter(o => !o.busy || used.includes(o))); if (!used.includes(helper)) { helper.busy = true; used.push(helper); }
+    say(helper, pick1(['Để em nhặt lại cho nha! 😇', 'Ai cũng có cơ hội hết nha! 💖', 'Hông được ăn gian đâu! 😤']), 3000, true);
+    await runTo(helper, (floorX - sr.left) / k - 46 * helper.s, 0); if (off) throw 'off';
+    act(helper, 'press', 500); await step(450);
+    const carry = () => { const hr = helper.el.getBoundingClientRect(); divs.forEach((d, i) => fly(d, hr.left + hr.width / 2 + (i % 3 - 1) * 14, hr.top - 14 - Math.min(i, 8) * 16, (i % 5 - 2) * 4, 250, 'linear')); };
+    carry(); const tick = setInterval(carry, 120);
+    try { await runTo(helper, ...spot(helper, 0)); } finally { clearInterval(tick); }
+    if (off) throw 'off';
+    await toWheel(600);
+    act(helper, 'yeah', 900); say(helper, 'Trả lại đủ hết rồi nha! ✅', 2200);
+    off = true; finish();
+  } catch (e) {
+    if (e !== 'off') { console.error(e); if (!off) { off = true; finish(); } }
   }
-  await wait(900); bz.classList.remove('shake');
-  MS.filter(o => !shakers.includes(o) && o !== helper && !o.busy).forEach((o, i) => setTimeout(() => { act(o, 'yeah', 900); say(o, pick1(LAUGH), 1800); }, i * 400));
-  await wait(1200);
-  // The helper comes over, picks them up and carries them back to the wheel.
-  if (helper !== m) say(helper, pick1(['Để em nhặt lại cho nha! 😇', 'Ai cũng có cơ hội hết nha! 💖', 'Hông được ăn gian đâu! 😤']), 3000, true);
-  await runTo(helper, (floorX - sr.left) / k - 46 * helper.s, 0);
-  act(helper, 'press', 500); await wait(450);
-  const carry = () => { const hr = helper.el.getBoundingClientRect(); divs.forEach((d, i) => fly(d, hr.left + hr.width / 2 + (i % 3 - 1) * 14, hr.top - 14 - Math.min(i, 8) * 16, (i % 5 - 2) * 4, 250, 'linear')); };
-  carry(); await wait(300);
-  const tick = setInterval(carry, 120);
-  await runTo(helper, ((side ? wr.left - 70 * helper.s : wr.right - 22 * helper.s) - sr.left) / k, (sr.bottom - wr.top - wr.height / 2) / k - 50 * helper.s);
-  clearInterval(tick);
-  const c = $('wheel').getBoundingClientRect();
-  divs.forEach(d => { fly(d, c.left + c.width / 2, c.top + c.height / 2, 0, 600, 'ease-in'); d.style.opacity = '0'; d.style.transition += ',opacity 600ms'; });
-  await wait(650);
-  divs.forEach(d => d.remove()); drop.forEach(t => t.style.opacity = '');
-  act(helper, 'yeah', 900); say(helper, 'Trả lại đủ hết rồi nha! ✅', 2200);
-  shakers.concat(helper).forEach(o => o.busy = false); pranking = false; wheelFromList();
+  return job;
 }
-setInterval(() => prank().catch(e => { console.error(e); pranking = false; MS.forEach(m => m.busy = false); }), 60000);
+setInterval(() => prank(), 60000);
 // A phrase no other mascot is showing right now (null if all are in use), so two never say the same thing at once.
 function fresh(list) {
   const shown = MS.filter(o => o.bubble.classList.contains('show')).map(o => o.bubble.textContent);
