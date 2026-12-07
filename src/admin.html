@@ -485,8 +485,8 @@ body:has(#settings.show) .mascot{visibility:hidden}
     <div class="cols">
     <div>
       <h3>🎪 Event</h3>
-      <label>Event title<input id="titleInput" maxlength="80"></label>
-      <label>Event theme (header text, optional)<input id="themeInput" maxlength="80" placeholder="e.g. Year End Party 2026 – Together We Shine"></label>
+      <label>Event title On Phone<input id="titleInput" maxlength="80"></label>
+      <label>Event name:<input id="themeInput" maxlength="80" placeholder="e.g. Year End Party 2026 – Together We Shine"></label>
       <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
       <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
       <h3>🔁 Quay tiếp (next round)</h3>
@@ -497,28 +497,28 @@ body:has(#settings.show) .mascot{visibility:hidden}
       <label class="check"><input type="checkbox" id="nameReqInput"> 👤 Full name is required when registering (off = Staff ID is enough)</label>
       <label>🖼 Background<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
-      <label>Wheel centre image / avatar (JPG/PNG, max 5 MB)<input id="hubInput" type="file" accept="image/*"></label>
+      <label>Wheel avatar (JPG/PNG, 5MB)<input id="hubInput" type="file" accept="image/*"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (ASW logo)</button>
-      <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
-        <button type="button" class="skip" onclick="testStaff('add')">Add 50 staff + 3 prizes</button>
-        <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
     </div>
     <div>
       <h3>🎵 Sound</h3>
       <label class="check"><input type="checkbox" id="musicInput"> Background music</label>
       <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music / video file</option><option value="youtube">YouTube link</option></select></label>
-      <label>My music or video file (MP3/MP4/WebM, max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm"></label></div>
+      <label>Video (MP3/MP4/WebM, max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm"></label></div>
       <label>YouTube link<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..."></label>
       <div id="musicInfo" class="rule"></div>
       <h3>🎁 Mascots</h3>
-      <label class="check"><input type="checkbox" id="mascotInput"> Animation: mascots press Spin and cheer winners</label>
+      <label class="check"><input type="checkbox" id="mascotInput"> Animation</label>
       <div class="three">
-        <label>Character 1 · normal<select id="char0"></select></label>
-        <label>Character 2 · big<select id="char1"></select></label>
-        <label>Character 3 · small<select id="char2"></select></label>
+        <label>Normal<select id="char0"></select></label>
+        <label>Big<select id="char1"></select></label>
+        <label>Small<select id="char2"></select></label>
       </div>
       <label><textarea id="phrasesInput"></textarea></label>
       <label title="{name} = winner, {prize} = prize">🎉 Winners<textarea id="winPhrasesInput"></textarea></label>
+      <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
+        <button type="button" class="skip" onclick="testStaff('add')">Add 50 staff + 3 prizes</button>
+        <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
     </div>
     </div>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
