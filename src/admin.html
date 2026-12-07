@@ -173,6 +173,11 @@ td.spins{white-space:nowrap}td.spins b{display:inline-block;min-width:1.4em;text
 body.spinning .rim .bezel{animation:none}
 @keyframes wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(9deg)}75%{transform:rotate(-9deg)}}
 #wheel{width:100%;height:100%;display:block;border-radius:50%;will-change:transform}
+.chase{position:absolute;inset:-4px;border-radius:50%;pointer-events:none;z-index:2;opacity:0;transition:opacity .8s;
+  background:conic-gradient(from 0deg,transparent 0deg,rgba(255,255,255,.0) 20deg,#fff7c2 52deg,#fff 58deg,transparent 62deg,transparent 180deg,rgba(255,255,255,0) 200deg,#fff7c2 232deg,#fff 238deg,transparent 242deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 26px),#000 calc(100% - 22px),#000 calc(100% - 2px),transparent);mask:radial-gradient(farthest-side,transparent calc(100% - 26px),#000 calc(100% - 22px),#000 calc(100% - 2px),transparent);
+  filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 16px #fde047)}
+.chase.on{opacity:1;transition:opacity .25s}
 .leds{position:absolute;inset:0;border-radius:50%;pointer-events:none}
 .leds i{position:absolute;width:10px;height:10px;border-radius:50%;background:#fffbe6;box-shadow:0 0 8px #fff,0 0 14px #ffd700;transform:translate(-50%,-50%);animation:blink 1.2s infinite alternate}
 .leds i:nth-child(odd){animation-delay:.6s}
@@ -385,7 +390,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
       <div class="wheel-asm">
         <svg class="pointer" width="46" height="52" viewBox="0 0 46 52" fill="none"><path d="M23 50L5 14C2.5 8 7 2 14 2H32C39 2 43.5 8 41 14L23 50Z" fill="#E11D48" stroke="#FDE047" stroke-width="3"/><circle cx="23" cy="14" r="5" fill="#FFFBEB"/></svg>
         <div class="rim">
-          <div class="leds" id="leds"></div>
+          <div class="leds" id="leds"></div><div class="chase" id="chase"></div>
           <div class="bezel"><svg id="wheel" viewBox="-100 -100 200 200"></svg></div>
           <div class="hub"><div class="hub-in"><svg class="hub-logo" viewBox="0 0 841.89 284.778" aria-label="ASW"><defs><clipPath id="aswc0"><path clip-rule="nonzero" d="M 490 1 L 841.507812 1 L 841.507812 273 L 490 273 Z M 490 1 "/></clipPath><clipPath id="aswc1"><path clip-rule="nonzero" d="M 0.273438 2 L 264 2 L 264 275 L 0.273438 275 Z M 0.273438 2 "/></clipPath></defs><g clip-path="url(#aswc0)"><path fill-rule="nonzero" fill="rgb(0%, 53.334045%, 70.196533%)" fill-opacity="1" d="M 839.863281 17.039062 L 779.136719 259.1875 C 776.460938 270.269531 770.347656 272.558594 759.65625 272.558594 L 714.96875 272.558594 C 703.894531 272.558594 697.398438 269.886719 695.109375 259.953125 L 674.484375 170.960938 C 669.515625 146.898438 667.605469 123.980469 667.226562 102.210938 L 664.167969 102.210938 C 663.40625 123.980469 661.113281 146.132812 655.765625 170.960938 L 635.523438 259.1875 C 632.46875 270.269531 626.359375 272.558594 615.660156 272.558594 L 571.738281 272.558594 C 560.664062 272.558594 554.167969 270.269531 551.878906 259.953125 L 491.53125 17.039062 C 488.855469 6.339844 490.003906 1.378906 501.84375 1.378906 L 548.824219 1.378906 C 562.191406 1.378906 567.921875 3.667969 570.210938 15.507812 L 587.015625 115.578125 C 590.453125 135.441406 592.363281 172.492188 592.363281 183.183594 L 595.035156 183.183594 C 595.035156 171.726562 597.714844 136.203125 602.292969 115.578125 L 625.976562 15.507812 C 628.648438 3.285156 635.140625 1.378906 647.363281 1.378906 L 688.613281 1.378906 C 700.453125 1.378906 707.332031 3.667969 710.003906 15.507812 L 733.300781 115.578125 C 737.882812 137.347656 740.179688 171.726562 740.5625 183.183594 L 743.617188 183.183594 C 743.996094 172.492188 746.289062 136.585938 749.339844 115.578125 L 765.382812 15.507812 C 767.675781 3.667969 773.402344 1.378906 787.15625 1.378906 L 829.554688 1.378906 C 841.394531 1.378906 842.539062 6.339844 839.863281 17.039062 "/></g><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 470.550781 283.21875 L 306.847656 283.21875 C 301.761719 283.21875 297.640625 279.09375 297.640625 274.007812 L 297.640625 219.578125 C 297.640625 214.492188 301.761719 210.371094 306.847656 210.371094 L 470.550781 210.371094 C 475.636719 210.371094 479.757812 214.492188 479.757812 219.578125 L 479.757812 274.007812 C 479.757812 279.09375 475.636719 283.21875 470.550781 283.21875 "/><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 389.054688 0.761719 C 425.003906 0.761719 445.40625 11.449219 456.824219 34.765625 C 460.222656 41.808594 458.277344 45.453125 450.992188 48.367188 L 426.703125 58.8125 C 420.144531 61.730469 417.472656 60.753906 413.585938 53.710938 C 408.972656 44.480469 400.230469 41.082031 389.054688 41.082031 C 372.542969 41.082031 365.984375 45.210938 365.984375 53.710938 C 365.984375 64.15625 380.3125 66.34375 397.800781 68.527344 C 425.976562 72.414062 462.410156 79.21875 462.410156 125.121094 C 462.410156 160.828125 430.105469 180.5 387.113281 180.5 C 350.921875 180.5 325.660156 168.113281 316.429688 142.851562 C 313.757812 135.566406 315.945312 132.164062 322.988281 129.492188 L 345.824219 121.238281 C 353.109375 118.808594 356.507812 119.535156 360.152344 126.582031 C 364.523438 135.078125 373.996094 139.453125 387.597656 139.453125 C 403.871094 139.453125 413.585938 136.050781 413.585938 125.605469 C 413.585938 116.136719 401.199219 113.464844 385.167969 111.277344 C 356.75 107.390625 316.917969 102.289062 316.917969 55.171875 C 316.917969 23.105469 342.664062 0.761719 389.054688 0.761719 "/><g clip-path="url(#aswc1)"><path fill-rule="nonzero" fill="rgb(0%, 68.62793%, 67.843628%)" fill-opacity="1" d="M 132.09375 72.496094 L 128.273438 72.496094 C 128.273438 72.496094 128.65625 100 121.011719 125.585938 L 106.882812 170.65625 L 154.625 170.65625 L 140.496094 125.96875 C 132.851562 100 132.09375 72.496094 132.09375 72.496094 M 250.496094 274.164062 L 209.246094 274.164062 C 189.386719 274.164062 183.652344 269.964844 180.601562 258.125 L 171.8125 230.625 L 89.3125 230.625 L 80.527344 258.125 C 76.707031 269.964844 71.742188 274.164062 52.644531 274.164062 L 12.542969 274.164062 C 0.703125 274.164062 -1.589844 268.816406 2.230469 258.507812 L 90.078125 16.351562 C 93.898438 5.277344 98.863281 2.984375 109.9375 2.984375 L 153.480469 2.984375 C 164.558594 2.984375 169.519531 5.660156 173.34375 15.585938 L 261.570312 258.507812 C 265.390625 268.816406 261.953125 274.164062 250.496094 274.164062 "/></g></svg><div class="hub-stars">★★★★★</div><img id="hubImg" class="hub-img" alt="" hidden></div></div>
           <div class="again" id="again">🔁 One more spin!</div>
@@ -503,7 +508,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
     <div>
       <h3>🎵 Sound</h3>
       <label class="check"><input type="checkbox" id="musicInput"> Background music</label>
-      <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music / video file</option><option value="youtube">YouTube link</option></select></label>
+      <div class="two"><label>Music<select id="trackInput"><option value="custom">My music / video file</option><option value="youtube">YouTube link</option></select></label>
       <label>Video (MP3/MP4/WebM, max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm"></label></div>
       <label>YouTube link<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..."></label>
       <div id="musicInfo" class="rule"></div>
@@ -737,7 +742,7 @@ async function spin() {
   stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
   // The mascot show must never block the draw: give up on it after 12 s or on any error.
   try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
-  requestAnimationFrame(follow); status('Spinning…');
+  requestAnimationFrame(follow); $('chase').classList.add('on'); requestAnimationFrame(chase); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); playMusic(); return status(text); }
@@ -919,6 +924,17 @@ function tick() {
   const pt = document.querySelector('.pointer');
   pt.classList.add('tick'); setTimeout(() => pt.classList.remove('tick'), 60);
   if (cheerOn) tone(1800, ctx().currentTime, 0.03, 0.15, 'square');
+}
+// Light chasing round the rim, the opposite way to the wheel and at its speed, so it slows as the wheel stops.
+let chaseAng = 0, chasePrev = null;
+function chase() {
+  const m = getComputedStyle($('wheel')).transform;
+  if (m && m !== 'none') {
+    const [a, b] = m.slice(7).split(',').map(Number), deg = Math.atan2(b, a) * 180 / Math.PI;
+    if (chasePrev !== null) { let d = deg - chasePrev; d = ((d + 540) % 360) - 180; chaseAng -= d * 1.4; }
+    chasePrev = deg; $('chase').style.transform = `rotate(${chaseAng}deg)`;
+  }
+  if (spinning) requestAnimationFrame(chase); else { $('chase').classList.remove('on'); chasePrev = null; }
 }
 function follow() {
   if (!spinning) return;
@@ -1274,14 +1290,9 @@ async function mascotCheer(name, prize) {
   setTimeout(() => MS.forEach(m => { m.el.classList.remove('cheer'); m.busy = false; }), 6000);
 }
 
-// Sound: three built-in tunes (made with Web Audio, no files), or the organiser's own file.
-const TRACKS = [
-  {tempo: 220, wave: 'triangle', notes: [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587], bass: [131, 131, 175, 175, 131, 131, 196, 196]},
-  {tempo: 150, wave: 'square', notes: [659, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 659, 587, 523, 494], bass: [110, 110, 147, 147, 165, 165, 131, 131]},
-  {tempo: 330, wave: 'sine', notes: [392, 494, 587, 494, 440, 523, 659, 523, 392, 494, 587, 784, 740, 587, 494, 440], bass: [98, 98, 131, 131, 110, 110, 147, 147]},
-];
-let musicOn = true, track = '0', cheerOn = true, audio = null, musicTimer = null, customEl = null, playing = false;
-try { musicOn = localStorage.getItem('music') !== 'off'; track = localStorage.getItem('track') || '0'; } catch {}
+// Sound: the organiser's own music/video file, or a YouTube link.
+let musicOn = true, track = 'custom', cheerOn = true, audio = null, musicTimer = null, customEl = null, playing = false;
+try { musicOn = localStorage.getItem('music') !== 'off'; track = localStorage.getItem('track') === 'youtube' ? 'youtube' : 'custom'; } catch {}
 function ctx() { audio = audio || new AudioContext(); audio.resume(); return audio; }
 function tone(f, t, len, vol, type) {
   const o = audio.createOscillator(), g = audio.createGain();
@@ -1294,21 +1305,11 @@ function playMusic() {
   if (!musicOn || playing || spinning) return;
   playing = true; ctx();
   if (track === 'youtube' && ytId(state.yt)) return ytPlay(ytId(state.yt));
-  if (track === 'custom' && state.music) {
-    customEl = customEl || new Audio();
-    const src = '/music?v=' + state.music;
-    if (!customEl.src.endsWith(src)) customEl.src = src;
-    customEl.loop = true; customEl.volume = 1; customEl.play().catch(() => playing = false);
-    return;
-  }
-  const tr = TRACKS[+track] || TRACKS[0], vol = tr.wave === 'square' ? 0.045 : 0.09;
-  let step = 0;
-  musicTimer = setInterval(() => {
-    const t = audio.currentTime + 0.05;
-    tone(tr.notes[step % 16], t, tr.tempo / 1000 * 1.2, vol, tr.wave);
-    if (step % 2 === 0) tone(tr.bass[(step / 2) % 8], t, tr.tempo / 1000 * 2, 0.1, 'sine');
-    step++;
-  }, tr.tempo);
+  if (!state.music) { playing = false; return; } // no file uploaded yet: silence
+  customEl = customEl || new Audio();
+  const src = '/music?v=' + state.music;
+  if (!customEl.src.endsWith(src)) customEl.src = src;
+  customEl.loop = true; customEl.volume = 1; customEl.play().catch(() => playing = false);
 }
 function stopMusic() { clearInterval(musicTimer); musicTimer = null; if (customEl) customEl.pause(); if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); playing = false; }
 // YouTube: a hidden player that only gives sound. Needs internet; without it nothing plays.
