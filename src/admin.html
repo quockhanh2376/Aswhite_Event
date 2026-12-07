@@ -182,6 +182,7 @@ body.spinning .rim .bezel{animation:none}
 .hub-text{font-family:Montserrat,sans-serif;font-weight:900;font-size:16px;line-height:1.05;color:#fff3b0;text-shadow:0 2px 4px rgba(0,0,0,.8)}
 .hub-stars{color:#ffd54f;font-size:11px;letter-spacing:1px;margin-top:2px}
 .hub-in{position:relative;overflow:hidden}.hub-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.hub-in.has-img{background:#fff}.hub-in.has-img>:not(img){display:none}
 .again{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Montserrat,sans-serif;font-size:44px;font-weight:900;text-shadow:0 0 18px #ff3d7f,0 4px 8px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;z-index:20}
 .again.show{opacity:1}
 .pedestal{margin-top:-22px;display:flex;flex-direction:column;align-items:center;z-index:2}
@@ -337,7 +338,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
   <main class="main-grid">
     <section class="col">
       <div class="card" id="regCard">
-        <div class="card-head h-blue"><div class="t">▣ Scan to Register</div><button class="btn-top g-red" style="margin-left:auto;margin-right:8px;padding:4px 12px" onclick="resetList()" title="Clear the whole list and open registration again">🗑 Reset list</button><button class="fold" id="foldBtn" onclick="fold()" title="Show / hide">▲</button></div>
+        <div class="card-head h-blue"><div class="t">▣ Scan to Register</div><button class="btn-top g-red" style="margin-left:auto;margin-right:6px;padding:4px 12px" onclick="resetList()" title="Clear the whole list and open registration again">🗑 Reset list</button><button class="btn-top g-navy" id="undoBtn" style="margin-right:8px;padding:4px 12px" onclick="undoReset()" title="Bring back the list from before the last Reset list">↶ Undo</button><button class="fold" id="foldBtn" onclick="fold()" title="Show / hide">▲</button></div>
         <div class="scan-body">
           <div class="wifi-box">
             <div class="wqr" id="wqr" hidden><div class="qlbl">📶 ① Connect Wi-Fi</div><img id="qrWifi" alt="Wi-Fi QR code"></div>
@@ -573,7 +574,7 @@ async function load(force) {
   } catch { return; }
   $('title').textContent = state.title; document.title = state.title;
   $('theme').textContent = state.theme || '';
-  $('hubImg').hidden = !state.hub; if (state.hub) $('hubImg').src = `/hub?v=${state.hub}`;
+  $('hubImg').hidden = !state.hub; $('hubImg').parentElement.classList.toggle('has-img', !!state.hub); if (state.hub) $('hubImg').src = `/hub?v=${state.hub}`;
   document.body.classList.toggle('custom', !!state.bg && !state.bgVideo);
   document.body.classList.toggle('vid', !!state.bg && state.bgVideo);
   if (state.bg && !state.bgVideo) document.body.style.setProperty('--bg', `url('/bg?v=${state.bg}')`);
@@ -941,6 +942,7 @@ function follow() {
 }
 function renderReg() {
   $('ssid').textContent = state.ssid || '(set in Settings)'; $('pass').textContent = state.pass || '–';
+  $('undoBtn').hidden = !state.canUndo;
   $('wqr').hidden = !state.ssid;
   $('scanIns').textContent = state.ssid ? '① Scan the small QR to connect to the Wi-Fi, ② then scan the big QR to register.' : 'Connect your phone to the above Wi-Fi, then open the camera and scan the QR code to register.';
   const key = state.ssid + '\u0001' + state.pass;
@@ -958,6 +960,10 @@ function tickClock() {
   $('countdown').textContent = state.regOpen && clock > 0 ? `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}` : '--:--';
 }
 setInterval(() => { if (clock > 0) { clock--; tickClock(); if (!clock) load(true); } }, 1000);
+async function undoReset() {
+  if (!confirm('Bring back the staff list from before the last "Reset list"?\nPeople who registered since are kept.')) return;
+  await fetch('/people/undo', {method: 'POST'}); load(true);
+}
 async function resetList() {
   if (!confirm('Clear the whole staff list and open registration again?\nPrizes and draw results are kept; a backup of the list is saved.')) return;
   await fetch('/people/reset', {method: 'POST'}); load(true);

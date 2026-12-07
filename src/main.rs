@@ -208,6 +208,36 @@ fn remove_test_staff() -> std::io::Result<()> {
     write_all(PRIZES, &rows)
 }
 
+/// Newest "Reset list" backup of the staff list, if any (its file name after the data folder).
+fn last_reset() -> Option<String> {
+    let dir = path(PEOPLE).parent()?.to_path_buf();
+    fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| n.starts_with(&format!("{PEOPLE}.")) && n.ends_with(".bak"))
+        .max()
+}
+
+/// Undo the last "Reset list": bring the old list back, keeping anyone who registered since.
+fn undo_reset() -> std::io::Result<()> {
+    let Some(bak) = last_reset() else {
+        return Ok(());
+    };
+    let stamp = &bak[PEOPLE.len()..];
+    for (file, cols, key) in [(PEOPLE, 3, 1), (TOKENS, 2, 0)] {
+        let old_name = format!("{file}{stamp}");
+        let mut rows = read(&old_name, cols);
+        for r in read(file, cols) {
+            if !rows.iter().any(|o| o[key] == r[key]) {
+                rows.push(r);
+            }
+        }
+        write_all(file, &rows)?;
+        let _ = fs::rename(path(&old_name), path(&format!("{old_name}.undone")));
+    }
+    Ok(())
+}
+
 fn epoch() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -544,6 +574,10 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 let _ = fs::rename(path(file), path(&format!("{file}.{stamp}.bak")));
             }
             set(&[("closed", "0"), ("close_at", "")])?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/people/undo") if local => {
+            undo_reset()?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/repeat-win") if local => {
@@ -1019,7 +1053,7 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -1043,6 +1077,7 @@ fn state_json() -> String {
         js(&setting("cont_phrases")),
         js(&setting("win_phrases")),
         js(&setting("yt")),
+        last_reset().is_some(),
         hist.iter()
             .map(|w| format!("{{\"prize\":{},\"id\":{},\"name\":{}}}", js(&w[1]), js(&w[2]), js(&name_of(&w[2]))))
             .collect::<Vec<_>>()
