@@ -28,6 +28,7 @@ body.bgonly #bgHint{animation:hint 4s forwards}@keyframes hint{0%,70%{opacity:1}
 .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .brand{display:flex;align-items:center;gap:14px}
 .trophy{filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));transform:rotate(-8deg)}
+.logo-pill{display:inline-flex;background:#fff;border-radius:12px;padding:5px 12px;box-shadow:0 3px 0 #1b1054,0 6px 14px rgba(0,0,0,.4);margin-bottom:4px}.top-logo{height:30px;width:auto;display:block}
 .title-top{font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:26px;letter-spacing:.5px;text-shadow:0 3px 0 #1b1054,0 6px 14px rgba(0,0,0,.5);line-height:1.05}
 .ribbon-wrap{display:inline-flex;align-items:center;margin-top:2px}
 .ribbon{position:relative;background:linear-gradient(180deg,#ff3d8b,#c81363);padding:4px 28px 6px 24px;border-radius:6px;box-shadow:0 5px 0 #7b073b,0 10px 20px rgba(0,0,0,.45);transform:skewX(-8deg);border:1.5px solid #ff8ec0}
@@ -180,8 +181,9 @@ body.spinning .rim .bezel{animation:none}
 .hub{position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe680,#f59e0b 55%,#92400e);padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 2px 4px rgba(255,255,255,.85);z-index:10}
 .hub-in{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#5c162e,#2b0714);border:2px solid #ffd54f;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .hub-text{font-family:Montserrat,sans-serif;font-weight:900;font-size:16px;line-height:1.05;color:#fff3b0;text-shadow:0 2px 4px rgba(0,0,0,.8)}
-.hub-stars{color:#ffd54f;font-size:11px;letter-spacing:1px;margin-top:2px}
+.hub-stars{color:#f59e0b;font-size:11px;letter-spacing:1px;margin-top:4px;text-shadow:0 1px 0 rgba(0,0,0,.15)}
 .hub-in{position:relative;overflow:hidden}.hub-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.hub-in:not(.has-img){background:radial-gradient(circle at 50% 35%,#fff,#eef3f7)}.hub-logo{width:74%;height:auto;margin-top:6%}
 .hub-in.has-img{background:#fff}.hub-in.has-img>:not(img){display:none}
 .again{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Montserrat,sans-serif;font-size:44px;font-weight:900;text-shadow:0 0 18px #ff3d7f,0 4px 8px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;z-index:20}
 .again.show{opacity:1}
@@ -320,7 +322,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
     <div class="brand">
       <svg class="trophy" width="64" height="64" viewBox="0 0 64 64" fill="none"><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFF59D"/><stop offset="50%" stop-color="#FBC02D"/><stop offset="100%" stop-color="#E65100"/></linearGradient></defs><path d="M16 14H10C8.9 14 8 14.9 8 16V22C8 27.5 12.5 32 18 32H19" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/><path d="M48 14H54C55.1 14 56 14.9 56 16V22C56 27.5 51.5 32 46 32H45" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/><path d="M16 10H48V26C48 34.8 40.8 42 32 42C23.2 42 16 34.8 16 26V10Z" fill="url(#gold)"/><rect x="28" y="41" width="8" height="9" fill="#F57F17"/><rect x="20" y="50" width="24" height="6" rx="3" fill="url(#gold)"/><polygon points="32,16 34.2,21.5 40,22 35.6,25.8 37,31.5 32,28.4 27,31.5 28.4,25.8 24,22 29.8,21.5" fill="#FFFDE7"/></svg>
       <div>
-        <div class="title-top" id="title">ASW Event</div>
+        <div class="logo-pill"><svg class="top-logo" viewBox="0 0 841.89 284.778" aria-label="ASW"><defs><clipPath id="aswt0"><path clip-rule="nonzero" d="M 490 1 L 841.507812 1 L 841.507812 273 L 490 273 Z M 490 1 "/></clipPath><clipPath id="aswt1"><path clip-rule="nonzero" d="M 0.273438 2 L 264 2 L 264 275 L 0.273438 275 Z M 0.273438 2 "/></clipPath></defs><g clip-path="url(#aswt0)"><path fill-rule="nonzero" fill="rgb(0%, 53.334045%, 70.196533%)" fill-opacity="1" d="M 839.863281 17.039062 L 779.136719 259.1875 C 776.460938 270.269531 770.347656 272.558594 759.65625 272.558594 L 714.96875 272.558594 C 703.894531 272.558594 697.398438 269.886719 695.109375 259.953125 L 674.484375 170.960938 C 669.515625 146.898438 667.605469 123.980469 667.226562 102.210938 L 664.167969 102.210938 C 663.40625 123.980469 661.113281 146.132812 655.765625 170.960938 L 635.523438 259.1875 C 632.46875 270.269531 626.359375 272.558594 615.660156 272.558594 L 571.738281 272.558594 C 560.664062 272.558594 554.167969 270.269531 551.878906 259.953125 L 491.53125 17.039062 C 488.855469 6.339844 490.003906 1.378906 501.84375 1.378906 L 548.824219 1.378906 C 562.191406 1.378906 567.921875 3.667969 570.210938 15.507812 L 587.015625 115.578125 C 590.453125 135.441406 592.363281 172.492188 592.363281 183.183594 L 595.035156 183.183594 C 595.035156 171.726562 597.714844 136.203125 602.292969 115.578125 L 625.976562 15.507812 C 628.648438 3.285156 635.140625 1.378906 647.363281 1.378906 L 688.613281 1.378906 C 700.453125 1.378906 707.332031 3.667969 710.003906 15.507812 L 733.300781 115.578125 C 737.882812 137.347656 740.179688 171.726562 740.5625 183.183594 L 743.617188 183.183594 C 743.996094 172.492188 746.289062 136.585938 749.339844 115.578125 L 765.382812 15.507812 C 767.675781 3.667969 773.402344 1.378906 787.15625 1.378906 L 829.554688 1.378906 C 841.394531 1.378906 842.539062 6.339844 839.863281 17.039062 "/></g><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 470.550781 283.21875 L 306.847656 283.21875 C 301.761719 283.21875 297.640625 279.09375 297.640625 274.007812 L 297.640625 219.578125 C 297.640625 214.492188 301.761719 210.371094 306.847656 210.371094 L 470.550781 210.371094 C 475.636719 210.371094 479.757812 214.492188 479.757812 219.578125 L 479.757812 274.007812 C 479.757812 279.09375 475.636719 283.21875 470.550781 283.21875 "/><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 389.054688 0.761719 C 425.003906 0.761719 445.40625 11.449219 456.824219 34.765625 C 460.222656 41.808594 458.277344 45.453125 450.992188 48.367188 L 426.703125 58.8125 C 420.144531 61.730469 417.472656 60.753906 413.585938 53.710938 C 408.972656 44.480469 400.230469 41.082031 389.054688 41.082031 C 372.542969 41.082031 365.984375 45.210938 365.984375 53.710938 C 365.984375 64.15625 380.3125 66.34375 397.800781 68.527344 C 425.976562 72.414062 462.410156 79.21875 462.410156 125.121094 C 462.410156 160.828125 430.105469 180.5 387.113281 180.5 C 350.921875 180.5 325.660156 168.113281 316.429688 142.851562 C 313.757812 135.566406 315.945312 132.164062 322.988281 129.492188 L 345.824219 121.238281 C 353.109375 118.808594 356.507812 119.535156 360.152344 126.582031 C 364.523438 135.078125 373.996094 139.453125 387.597656 139.453125 C 403.871094 139.453125 413.585938 136.050781 413.585938 125.605469 C 413.585938 116.136719 401.199219 113.464844 385.167969 111.277344 C 356.75 107.390625 316.917969 102.289062 316.917969 55.171875 C 316.917969 23.105469 342.664062 0.761719 389.054688 0.761719 "/><g clip-path="url(#aswt1)"><path fill-rule="nonzero" fill="rgb(0%, 68.62793%, 67.843628%)" fill-opacity="1" d="M 132.09375 72.496094 L 128.273438 72.496094 C 128.273438 72.496094 128.65625 100 121.011719 125.585938 L 106.882812 170.65625 L 154.625 170.65625 L 140.496094 125.96875 C 132.851562 100 132.09375 72.496094 132.09375 72.496094 M 250.496094 274.164062 L 209.246094 274.164062 C 189.386719 274.164062 183.652344 269.964844 180.601562 258.125 L 171.8125 230.625 L 89.3125 230.625 L 80.527344 258.125 C 76.707031 269.964844 71.742188 274.164062 52.644531 274.164062 L 12.542969 274.164062 C 0.703125 274.164062 -1.589844 268.816406 2.230469 258.507812 L 90.078125 16.351562 C 93.898438 5.277344 98.863281 2.984375 109.9375 2.984375 L 153.480469 2.984375 C 164.558594 2.984375 169.519531 5.660156 173.34375 15.585938 L 261.570312 258.507812 C 265.390625 268.816406 261.953125 274.164062 250.496094 274.164062 "/></g></svg></div><div id="title" hidden></div>
         <div class="ribbon-wrap"><div class="ribbon"><span>Lucky Draw</span></div>
           <svg class="header-gift" width="46" height="46" viewBox="0 0 48 48" fill="none"><rect x="6" y="18" width="36" height="24" rx="4" fill="#EC4899"/><rect x="4" y="13" width="40" height="7" rx="3" fill="#F472B6"/><rect x="21" y="13" width="6" height="29" fill="#FACC15"/><path d="M24 13C24 13 15 5 12 9C9 13 18 13 24 13Z" fill="#FACC15"/><path d="M24 13C24 13 33 5 36 9C39 13 30 13 24 13Z" fill="#FDE047"/></svg>
         </div>
@@ -385,7 +387,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
         <div class="rim">
           <div class="leds" id="leds"></div>
           <div class="bezel"><svg id="wheel" viewBox="-100 -100 200 200"></svg></div>
-          <div class="hub"><div class="hub-in"><svg width="26" height="18" viewBox="0 0 28 20"><path d="M3 17L1 5L8 10L14 2L20 10L27 5L25 17H3Z" fill="#FACC15" stroke="#FEF08A" stroke-width="1.2"/></svg><div class="hub-text">LUCKY<br>DRAW</div><div class="hub-stars">★★★★★</div><img id="hubImg" class="hub-img" alt="" hidden></div></div>
+          <div class="hub"><div class="hub-in"><svg class="hub-logo" viewBox="0 0 841.89 284.778" aria-label="ASW"><defs><clipPath id="aswc0"><path clip-rule="nonzero" d="M 490 1 L 841.507812 1 L 841.507812 273 L 490 273 Z M 490 1 "/></clipPath><clipPath id="aswc1"><path clip-rule="nonzero" d="M 0.273438 2 L 264 2 L 264 275 L 0.273438 275 Z M 0.273438 2 "/></clipPath></defs><g clip-path="url(#aswc0)"><path fill-rule="nonzero" fill="rgb(0%, 53.334045%, 70.196533%)" fill-opacity="1" d="M 839.863281 17.039062 L 779.136719 259.1875 C 776.460938 270.269531 770.347656 272.558594 759.65625 272.558594 L 714.96875 272.558594 C 703.894531 272.558594 697.398438 269.886719 695.109375 259.953125 L 674.484375 170.960938 C 669.515625 146.898438 667.605469 123.980469 667.226562 102.210938 L 664.167969 102.210938 C 663.40625 123.980469 661.113281 146.132812 655.765625 170.960938 L 635.523438 259.1875 C 632.46875 270.269531 626.359375 272.558594 615.660156 272.558594 L 571.738281 272.558594 C 560.664062 272.558594 554.167969 270.269531 551.878906 259.953125 L 491.53125 17.039062 C 488.855469 6.339844 490.003906 1.378906 501.84375 1.378906 L 548.824219 1.378906 C 562.191406 1.378906 567.921875 3.667969 570.210938 15.507812 L 587.015625 115.578125 C 590.453125 135.441406 592.363281 172.492188 592.363281 183.183594 L 595.035156 183.183594 C 595.035156 171.726562 597.714844 136.203125 602.292969 115.578125 L 625.976562 15.507812 C 628.648438 3.285156 635.140625 1.378906 647.363281 1.378906 L 688.613281 1.378906 C 700.453125 1.378906 707.332031 3.667969 710.003906 15.507812 L 733.300781 115.578125 C 737.882812 137.347656 740.179688 171.726562 740.5625 183.183594 L 743.617188 183.183594 C 743.996094 172.492188 746.289062 136.585938 749.339844 115.578125 L 765.382812 15.507812 C 767.675781 3.667969 773.402344 1.378906 787.15625 1.378906 L 829.554688 1.378906 C 841.394531 1.378906 842.539062 6.339844 839.863281 17.039062 "/></g><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 470.550781 283.21875 L 306.847656 283.21875 C 301.761719 283.21875 297.640625 279.09375 297.640625 274.007812 L 297.640625 219.578125 C 297.640625 214.492188 301.761719 210.371094 306.847656 210.371094 L 470.550781 210.371094 C 475.636719 210.371094 479.757812 214.492188 479.757812 219.578125 L 479.757812 274.007812 C 479.757812 279.09375 475.636719 283.21875 470.550781 283.21875 "/><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 389.054688 0.761719 C 425.003906 0.761719 445.40625 11.449219 456.824219 34.765625 C 460.222656 41.808594 458.277344 45.453125 450.992188 48.367188 L 426.703125 58.8125 C 420.144531 61.730469 417.472656 60.753906 413.585938 53.710938 C 408.972656 44.480469 400.230469 41.082031 389.054688 41.082031 C 372.542969 41.082031 365.984375 45.210938 365.984375 53.710938 C 365.984375 64.15625 380.3125 66.34375 397.800781 68.527344 C 425.976562 72.414062 462.410156 79.21875 462.410156 125.121094 C 462.410156 160.828125 430.105469 180.5 387.113281 180.5 C 350.921875 180.5 325.660156 168.113281 316.429688 142.851562 C 313.757812 135.566406 315.945312 132.164062 322.988281 129.492188 L 345.824219 121.238281 C 353.109375 118.808594 356.507812 119.535156 360.152344 126.582031 C 364.523438 135.078125 373.996094 139.453125 387.597656 139.453125 C 403.871094 139.453125 413.585938 136.050781 413.585938 125.605469 C 413.585938 116.136719 401.199219 113.464844 385.167969 111.277344 C 356.75 107.390625 316.917969 102.289062 316.917969 55.171875 C 316.917969 23.105469 342.664062 0.761719 389.054688 0.761719 "/><g clip-path="url(#aswc1)"><path fill-rule="nonzero" fill="rgb(0%, 68.62793%, 67.843628%)" fill-opacity="1" d="M 132.09375 72.496094 L 128.273438 72.496094 C 128.273438 72.496094 128.65625 100 121.011719 125.585938 L 106.882812 170.65625 L 154.625 170.65625 L 140.496094 125.96875 C 132.851562 100 132.09375 72.496094 132.09375 72.496094 M 250.496094 274.164062 L 209.246094 274.164062 C 189.386719 274.164062 183.652344 269.964844 180.601562 258.125 L 171.8125 230.625 L 89.3125 230.625 L 80.527344 258.125 C 76.707031 269.964844 71.742188 274.164062 52.644531 274.164062 L 12.542969 274.164062 C 0.703125 274.164062 -1.589844 268.816406 2.230469 258.507812 L 90.078125 16.351562 C 93.898438 5.277344 98.863281 2.984375 109.9375 2.984375 L 153.480469 2.984375 C 164.558594 2.984375 169.519531 5.660156 173.34375 15.585938 L 261.570312 258.507812 C 265.390625 268.816406 261.953125 274.164062 250.496094 274.164062 "/></g></svg><div class="hub-stars">★★★★★</div><img id="hubImg" class="hub-img" alt="" hidden></div></div>
           <div class="again" id="again">🔁 One more spin!</div>
         </div>
         <div class="pedestal"><div class="neck"></div><div class="disc"></div></div>
@@ -464,7 +466,6 @@ body:has(#settings.show) .mascot{visibility:hidden}
   <div class="pop">
     <h2>🎁 Các bạn muốn thêm giải thưởng, quay tiếp không?</h2>
     <div class="shout">Quay tiếp không? Quay tiếp! Quay tiếp! 🔁</div><div class="shout" id="leftMsg"></div>
-    <label class="check" style="justify-content:center;font-weight:700"><input type="checkbox" id="onlyNew"> Chỉ quay những người chưa trúng giải nào (only people who have not won yet)</label>
     <div class="btns"><button class="next" onclick="contRound()">🔁 Quay tiếp</button><button class="skip" onclick="thanks()">👋 Lần sau</button></div>
   </div>
 </div>
@@ -489,15 +490,15 @@ body:has(#settings.show) .mascot{visibility:hidden}
       <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
       <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
       <h3>🔁 Quay tiếp (next round)</h3>
-      <label>Countdown when "Quay tiếp" is chosen (minutes)<input id="contMinsInput" type="number" min="1" max="120" step="1"></label>
-      <label class="check"><input type="checkbox" id="repeatInput"> Winners of earlier rounds can win again</label>
-      <label>"Quay tiếp" phrases for the mascots (one per line)<textarea id="contPhrasesInput"></textarea></label>
-      <label>⏱ Absence countdown: seconds before an unconfirmed winner is skipped as absent (0 = off)<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label>
-      <label class="check"><input type="checkbox" id="emailInput"> ✉️ Ask for working email when registering (off = Staff ID + name only, faster)</label>
-      <label>Background image or looping video (JPG/PNG/MP4/WebM, max 500 MB)<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
+      <label>Countdown<input id="contMinsInput" type="number" min="1" max="120" step="1"></label>
+      <label>"Quay tiếp"<textarea id="contPhrasesInput"></textarea></label>
+      <label>⏱ Absence countdown<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label>
+      <label class="check"><input type="checkbox" id="oneDevInput"> 📱 One phone registers only one Staff ID (turn off to let someone register for a colleague whose phone broke)</label>
+      <label class="check"><input type="checkbox" id="nameReqInput"> 👤 Full name is required when registering (off = Staff ID is enough)</label>
+      <label>🖼 Background<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
       <label>Wheel centre image / avatar (JPG/PNG, max 5 MB)<input id="hubInput" type="file" accept="image/*"></label>
-      <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (Lucky Draw ★★★★★)</button>
+      <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (ASW logo)</button>
       <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
         <button type="button" class="skip" onclick="testStaff('add')">Add 50 staff + 3 prizes</button>
         <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
@@ -507,9 +508,8 @@ body:has(#settings.show) .mascot{visibility:hidden}
       <label class="check"><input type="checkbox" id="musicInput"> Background music</label>
       <div class="two"><label>Music<select id="trackInput"><option value="0">Fun</option><option value="1">Party</option><option value="2">Chill</option><option value="custom">My music / video file</option><option value="youtube">YouTube link</option></select></label>
       <label>My music or video file (MP3/MP4/WebM, max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm"></label></div>
-      <label>YouTube link (only the sound plays; needs internet)<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..."></label>
+      <label>YouTube link<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..."></label>
       <div id="musicInfo" class="rule"></div>
-      <label class="check"><input type="checkbox" id="cheerInput"> 👏 Applause when someone wins</label>
       <h3>🎁 Mascots</h3>
       <label class="check"><input type="checkbox" id="mascotInput"> Animation: mascots press Spin and cheer winners</label>
       <div class="three">
@@ -517,8 +517,8 @@ body:has(#settings.show) .mascot{visibility:hidden}
         <label>Character 2 · big<select id="char1"></select></label>
         <label>Character 3 · small<select id="char2"></select></label>
       </div>
-      <label>Mascot phrases (one per line, Vietnamese or English; leave empty for none)<textarea id="phrasesInput"></textarea></label>
-      <label>Phrases about winners (one per line; {name} = winner, {prize} = prize)<textarea id="winPhrasesInput"></textarea></label>
+      <label><textarea id="phrasesInput"></textarea></label>
+      <label title="{name} = winner, {prize} = prize">🎉 Winners<textarea id="winPhrasesInput"></textarea></label>
     </div>
     </div>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
@@ -542,7 +542,7 @@ let sliceIds = [], holdWheel = false, turning = false; // turning: the wheel is 
 let pranking = false; // a prank has labels hidden: do not redraw the wheel under it
 function wheelFromList() {
   if (pranking) return;
-  const pool = listPeople().filter(p => !p.prizes.length && !p.absent && (state.repeatWin || !p.past.length));
+  const pool = listPeople().filter(p => !p.prizes.length && !p.absent && !p.past.length);
   if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
   drawWheel(pool.map(p => p.name), pool.map(p => p.id));
 }
@@ -608,7 +608,7 @@ function renderList(fresh) {
   };
   const html = people.map(row).join('');
   // Everyone not yet a winner and not marked absent is still in the draw.
-  $('count').textContent = `${state.people.filter(p => !p.prizes.length && !p.absent && (state.repeatWin || !p.past.length)).length} / ${state.people.length}`;
+  $('count').textContent = `${state.people.filter(p => !p.prizes.length && !p.absent && !p.past.length).length} / ${state.people.length}`;
   $('rows').innerHTML = html;
   // Duplicate the rows when they overflow so the auto-scroll can loop seamlessly.
   const list = $('list');
@@ -802,7 +802,6 @@ let contTimer = 0;
 async function contRound() {
   hide('more'); document.body.classList.remove('asking');
   // The choice made here is the same setting as "Winners of earlier rounds can win again".
-  await fetch('/repeat-win', {method: 'POST', body: new URLSearchParams({on: $('onlyNew').checked ? 'off' : ''})});
   await fetch('/round/next', {method: 'POST'}); await load(true);
   let left = state.contMins * 60;
   const draw = () => $('contClock').textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
@@ -814,7 +813,7 @@ async function contRound() {
 function askMore() {
   const left = state.people.filter(p => !p.prizes.length && !p.past.length).length;
   $('leftMsg').textContent = left ? `Còn ${left} bạn chưa có giải – thêm giải cho mọi người nào! 🎁` : '';
-  $('onlyNew').checked = !state.repeatWin; show('more'); document.body.classList.add('asking'); $('cont').hidden = false;
+  show('more'); document.body.classList.add('asking'); $('cont').hidden = false;
   MS.forEach((m, i) => setTimeout(() => say(m, contPhrases()[i % contPhrases().length], 3500, true), i * 700));
 }
 function stopCont() { document.body.classList.remove('asking'); clearInterval(contTimer); contTimer = 0; $('cont').hidden = true; }
@@ -865,12 +864,12 @@ function fullscreen() {
 }
 
 function openSettings() {
-  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('contMinsInput').value = state.contMins; $('repeatInput').checked = state.repeatWin; $('contPhrasesInput').value = contPhrases().join('\n'); $('winPhrasesInput').value = winPhrases().join('\n'); $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
+  $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('contMinsInput').value = state.contMins; $('contPhrasesInput').value = contPhrases().join('\n'); $('winPhrasesInput').value = winPhrases().join('\n'); $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
-  $('ytInput').value = state.yt || ''; $('musicInput').checked = musicOn; $('trackInput').value = track; $('cheerInput').checked = cheerOn;
+  $('ytInput').value = state.yt || ''; $('musicInput').checked = musicOn; $('trackInput').value = track;
   $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
   $('mascotInput').checked = state.mascot;
-  $('emailInput').checked = state.askEmail;
+  $('nameReqInput').checked = state.askName; $('oneDevInput').checked = state.oneDevice;
   charsOf().forEach((c, i) => $('char' + i).value = c);
   $('phrasesInput').value = phraseList().join('\n');
   $('testCount').textContent = state.tests;
@@ -878,12 +877,10 @@ function openSettings() {
 }
 $('settingsForm').onsubmit = async e => {
   e.preventDefault();
-  cheerOn = $('cheerInput').checked;
-  try { localStorage.setItem('cheer', cheerOn ? 'on' : 'off'); } catch {}
   if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
   if ($('ytInput').value.trim() && $('ytInput').value.trim() !== (state.yt || '')) $('trackInput').value = 'youtube';
   setMusic($('musicInput').checked, $('trackInput').value);
-  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_email: $('emailInput').checked ? 'on' : '', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, yt: $('ytInput').value.trim(), cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), repeat_win: $('repeatInput').checked ? 'on' : '', cont_phrases: $('contPhrasesInput').value.trim(), win_phrases: $('winPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
+  await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_name: $('nameReqInput').checked ? 'on' : '', one_device: $('oneDevInput').checked ? '' : 'off', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, yt: $('ytInput').value.trim(), cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), cont_phrases: $('contPhrasesInput').value.trim(), win_phrases: $('winPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
@@ -1284,7 +1281,7 @@ const TRACKS = [
   {tempo: 330, wave: 'sine', notes: [392, 494, 587, 494, 440, 523, 659, 523, 392, 494, 587, 784, 740, 587, 494, 440], bass: [98, 98, 131, 131, 110, 110, 147, 147]},
 ];
 let musicOn = true, track = '0', cheerOn = true, audio = null, musicTimer = null, customEl = null, playing = false;
-try { musicOn = localStorage.getItem('music') !== 'off'; track = localStorage.getItem('track') || '0'; cheerOn = localStorage.getItem('cheer') !== 'off'; } catch {}
+try { musicOn = localStorage.getItem('music') !== 'off'; track = localStorage.getItem('track') || '0'; } catch {}
 function ctx() { audio = audio || new AudioContext(); audio.resume(); return audio; }
 function tone(f, t, len, vol, type) {
   const o = audio.createOscillator(), g = audio.createGain();

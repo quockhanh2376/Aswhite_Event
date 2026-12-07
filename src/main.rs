@@ -15,6 +15,7 @@ const WINNERS: &str = "asw-event-winners.txt"; // time, prize, staff id
 const SETTINGS: &str = "asw-event-settings.txt"; // key, value
 const OLD_TITLE: &str = "asw-event-title.txt"; // title file from earlier versions
 const TOKENS: &str = "asw-event-devices.txt"; // cookie token, staff id (phone that registered)
+const IPS: &str = "asw-event-ips.txt"; // Wi-Fi address, staff id (one registration per phone)
 const BG: &str = "asw-event-background.img"; // custom admin background image
 const MUSIC: &str = "asw-event-music.audio"; // custom background music
                                              // Earlier rounds ("Quay tiếp"): same columns as the live files, prize names prefixed "R1 · ".
@@ -160,8 +161,8 @@ fn next_round() -> std::io::Result<()> {
 
 /// Remove a mistyped registration (and its phone's login) so the person can register again.
 fn delete_person(id: &str) -> std::io::Result<()> {
-    for (file, col) in [(PEOPLE, 1), (ABSENT, 2), (TOKENS, 1)] {
-        let cols = if file == TOKENS { 2 } else { 3 };
+    for (file, col) in [(PEOPLE, 1), (ABSENT, 2), (TOKENS, 1), (IPS, 1)] {
+        let cols = if file == TOKENS || file == IPS { 2 } else { 3 };
         let rows: Vec<Row> = read(file, cols)
             .into_iter()
             .filter(|r| r[col] != id)
@@ -181,7 +182,7 @@ fn edit_person(old: &str, new: &str, name: &str) -> std::io::Result<()> {
         r[2] = email.map_or(name.into(), |e| format!("{name}\t{e}"));
     }
     write_all(PEOPLE, &rows)?;
-    for (file, cols, col) in [(WINNERS, 3, 2), (ABSENT, 3, 2), (TOKENS, 2, 1)] {
+    for (file, cols, col) in [(WINNERS, 3, 2), (ABSENT, 3, 2), (TOKENS, 2, 1), (IPS, 2, 1)] {
         let mut rows = read(file, cols);
         rows.iter_mut()
             .filter(|r| r[col] == old)
@@ -224,7 +225,7 @@ fn undo_reset() -> std::io::Result<()> {
         return Ok(());
     };
     let stamp = &bak[PEOPLE.len()..];
-    for (file, cols, key) in [(PEOPLE, 3, 1), (TOKENS, 2, 0)] {
+    for (file, cols, key) in [(PEOPLE, 3, 1), (TOKENS, 2, 0), (IPS, 2, 0)] {
         let old_name = format!("{file}{stamp}");
         let mut rows = read(&old_name, cols);
         for r in read(file, cols) {
@@ -419,7 +420,12 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 n if n.is_empty() => id.clone(),
                 n => n,
             };
-            let ask_email = setting("ask_email") == "on";
+            let ask_email = false /* working email option removed */;
+            if setting("ask_name") == "on" && f("name").trim().chars().count() < 2 {
+                return req.respond(json(
+                    "{\"ok\":false,\"msg\":\"Please enter your full name.\"}".into(),
+                ));
+            }
             let email = if ask_email { f("email") } else { String::new() };
             let fail = |m: &str| json(format!("{{\"ok\":false,\"msg\":{}}}", js(m)));
             if !reg_open() {
@@ -440,7 +446,36 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     "Staff ID {id} is already registered. No need to submit again."
                 )));
             }
+            // One phone registers one Staff ID: by its cookie and by its Wi-Fi address (which a
+            // private tab or another browser does not change). The organiser's own PC is exempt,
+            // and turning this off lets someone register a colleague whose phone broke.
+            let ip = req
+                .remote_addr()
+                .map(|a| a.ip())
+                .filter(|a| !a.is_loopback())
+                .map(|a| a.to_string());
+            if setting("one_device") != "off" {
+                let reg = people();
+                let known = |pid: &str| reg.iter().any(|r| r[1] == pid);
+                let by_ip = ip.as_ref().and_then(|ip| {
+                    read(IPS, 2)
+                        .into_iter()
+                        .find(|r| &r[0] == ip && known(&r[1]))
+                });
+                if let Some(prev) = me
+                    .clone()
+                    .filter(|m| known(m))
+                    .or(by_ip.map(|r| r[1].clone()))
+                {
+                    return req.respond(fail(&format!(
+                        "This phone has already registered Staff ID {prev}. Each phone can register only one Staff ID – please ask the organisers if you need help."
+                    )));
+                }
+            }
             append(PEOPLE, &[&now(), &id, &name, &email])?;
+            if let Some(ip) = &ip {
+                append(IPS, &[ip, &id])?;
+            }
             let token = format!("{:016x}{:016x}", random(), random().rotate_left(17));
             append(TOKENS, &[&token, &id])?;
             req.respond(json("{\"ok\":true}".into()).with_header(hdr(
@@ -489,12 +524,12 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 ("pass", &f("pass")),
                 ("winner_spin", &f("winner_spin")),
                 ("mascot", &f("mascot")),
-                ("ask_email", &f("ask_email")),
+                ("ask_name", &f("ask_name")),
+                ("one_device", &f("one_device")),
                 ("chars", &f("chars")),
                 ("theme", &f("theme")),
                 ("yt", &f("yt")),
                 ("absent_secs", &f("absent_secs")),
-                ("repeat_win", &f("repeat_win")),
                 ("cont_mins", &f("cont_mins")),
                 (
                     "win_phrases",
@@ -570,7 +605,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         (Method::Post, "/people/reset") if local => {
             // Clear the staff list (a dated backup is kept) and reopen registration; prizes and results stay.
             let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-            for file in [PEOPLE, TOKENS] {
+            for file in [PEOPLE, TOKENS, IPS] {
                 let _ = fs::rename(path(file), path(&format!("{file}.{stamp}.bak")));
             }
             set(&[("closed", "0"), ("close_at", "")])?;
@@ -578,10 +613,6 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         }
         (Method::Post, "/people/undo") if local => {
             undo_reset()?;
-            req.respond(Response::empty(204))
-        }
-        (Method::Post, "/repeat-win") if local => {
-            set(&[("repeat_win", if f("on") == "off" { "" } else { "on" })])?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/round/next") if local => {
@@ -677,11 +708,8 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             };
             let absent = read(ABSENT, 3);
             // Earlier rounds' winners may win again unless the organiser turned that off.
-            let past = if setting("repeat_win") != "on" {
-                read(HIST_WINNERS, 3)
-            } else {
-                Vec::new()
-            };
+            // Each person wins once; to win again they must register again after "Reset list".
+            let past = read(HIST_WINNERS, 3);
             let present: Vec<Row> = people()
                 .into_iter()
                 .filter(|r| {
@@ -728,8 +756,40 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             };
             let all =
                 |hist: Vec<Row>, cur: Vec<Row>| hist.into_iter().chain(cur).collect::<Vec<_>>();
+            // One participants sheet per "Reset list" (from its backup), then the current list.
+            let dir = path(PEOPLE)
+                .parent()
+                .map(|d| d.to_path_buf())
+                .unwrap_or_default();
+            let mut baks: Vec<String> = fs::read_dir(dir)
+                .map(|d| {
+                    d.filter_map(|e| e.ok()?.file_name().into_string().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            baks.retain(|n| n.starts_with(&format!("{PEOPLE}.")) && n.ends_with(".bak"));
+            baks.sort();
+            let mut lists: Vec<(String, Vec<Row>)> = baks
+                .iter()
+                .enumerate()
+                .map(|(i, n)| {
+                    // "...txt.20261207-093500.bak" -> "Reg 1 (07.12 09h35)"
+                    let st = &n[PEOPLE.len() + 1..n.len() - 4];
+                    let when = match (st.get(6..8), st.get(4..6), st.get(9..11), st.get(11..13)) {
+                        (Some(d), Some(m), Some(h), Some(mi)) => format!(" ({d}.{m} {h}h{mi})"),
+                        _ => String::new(),
+                    };
+                    (format!("Reg {}{when}", i + 1), people_in(n))
+                })
+                .collect();
+            let cur = if lists.is_empty() {
+                "Participants".to_string()
+            } else {
+                format!("Reg {} (current)", lists.len() + 1)
+            };
+            lists.push((cur, people()));
             let bytes = xlsx(
-                &people(),
+                &lists,
                 &all(prizes_in(HIST_PRIZES), live(prizes(), 0)),
                 &all(read(HIST_WINNERS, 3), live(read(WINNERS, 3), 1)),
                 &all(read(HIST_ABSENT, 3), live(read(ABSENT, 3), 1)),
@@ -762,8 +822,12 @@ fn staff_id(input: &str) -> Option<String> {
 
 /// Staff ID is unique: older data may hold repeats, keep the first entry per ID.
 fn people() -> Vec<Row> {
+    people_in(PEOPLE)
+}
+
+fn people_in(file: &str) -> Vec<Row> {
     let mut seen = std::collections::HashSet::new();
-    read(PEOPLE, 3)
+    read(file, 3)
         .into_iter()
         .filter(|r| seen.insert(r[1].clone()))
         .map(|mut r| {
@@ -865,7 +929,7 @@ fn won_by(winners: &[Row], person: &Row) -> Vec<String> {
 }
 
 fn xlsx(
-    people: &[Row],
+    lists: &[(String, Vec<Row>)],
     prizes: &[Row],
     winners: &[Row],
     absent: &[Row],
@@ -873,58 +937,50 @@ fn xlsx(
     let mut wb = rust_xlsxwriter::Workbook::new();
     let bold = rust_xlsxwriter::Format::new().set_bold();
     // write_string everywhere: text stays text, never runs as a formula.
-    let ws = wb.add_worksheet().set_name("Participants")?;
-    for (c, h) in [
-        "No.",
-        "Time",
-        "Staff ID",
-        "Full Name",
-        "Working Email",
-        "Note",
-    ]
-    .iter()
-    .enumerate()
-    {
-        ws.write_string_with_format(0, c as u16, *h, &bold)?;
-    }
-    for (i, r) in people.iter().enumerate() {
-        let row = i as u32 + 1;
-        ws.write_number(row, 0, row as f64)?;
-        for (c, v) in r.iter().enumerate() {
-            ws.write_string(row, c as u16 + 1, v)?;
+    for (sheet, people) in lists {
+        let ws = wb.add_worksheet().set_name(sheet)?;
+        for (c, h) in ["No.", "Time", "Staff ID", "Full Name", "Note"]
+            .iter()
+            .enumerate()
+        {
+            ws.write_string_with_format(0, c as u16, *h, &bold)?;
         }
-        let n = note(winners, absent, &r[1]);
-        if !n.is_empty() {
-            ws.write_string(row, 5, n)?;
+        for (i, r) in people.iter().enumerate() {
+            let row = i as u32 + 1;
+            ws.write_number(row, 0, row as f64)?;
+            for (c, v) in r.iter().take(3).enumerate() {
+                ws.write_string(row, c as u16 + 1, v)?;
+            }
+            let n = note(winners, absent, &r[1]);
+            if !n.is_empty() {
+                ws.write_string(row, 4, n)?;
+            }
         }
-    }
-    for (c, w) in [6, 20, 14, 32, 32, 40].iter().enumerate() {
-        ws.set_column_width(c as u16, *w)?;
+        for (c, w) in [6, 20, 14, 32, 40].iter().enumerate() {
+            ws.set_column_width(c as u16, *w)?;
+        }
     }
     let ws = wb.add_worksheet().set_name("Winners")?;
-    for (c, h) in [
-        "Prize",
-        "Value",
-        "Staff ID",
-        "Full Name",
-        "Working Email",
-        "Draw Time",
-    ]
-    .iter()
-    .enumerate()
+    for (c, h) in ["Prize", "Value", "Staff ID", "Full Name", "Draw Time"]
+        .iter()
+        .enumerate()
     {
         ws.write_string_with_format(0, c as u16, *h, &bold)?;
     }
     for (i, w) in winners.iter().enumerate() {
         let row = i as u32 + 1;
         let value = prizes.iter().find(|p| p[0] == w[1]).map_or("", |p| &p[2]);
-        let who = people.iter().find(|p| p[1] == w[2]);
-        let (name, email) = who.map_or(("", ""), |p| (&p[2], p.get(3).map_or("", |e| e)));
-        for (c, v) in [&w[1], value, &w[2], name, email, &w[0]].iter().enumerate() {
+        let who = lists
+            .iter()
+            .rev()
+            .flat_map(|(_, l)| l)
+            .find(|p| p[1] == w[2]);
+        let name = who.map_or("", |p| &p[2]);
+        for (c, v) in [&w[1], value, &w[2], name, &w[0]].iter().enumerate() {
             ws.write_string(row, c as u16, *v)?;
         }
     }
-    for (c, w) in [24, 16, 14, 32, 32, 20].iter().enumerate() {
+    for (c, w) in [24, 16, 14, 32, 20].iter().enumerate() {
         ws.set_column_width(c as u16, *w)?;
     }
     wb.save_to_buffer()
@@ -994,7 +1050,7 @@ fn phone_json(me: Option<&str>) -> String {
         )
     });
     format!(
-        "{{\"title\":{},\"open\":{},\"closeAt\":{},\"now\":{},\"count\":{},\"me\":{},\"next\":{next},\"last\":{last},\"canSpin\":{},\"pending\":{},\"askEmail\":{}}}",
+        "{{\"title\":{},\"open\":{},\"closeAt\":{},\"now\":{},\"count\":{},\"me\":{},\"next\":{next},\"last\":{last},\"canSpin\":{},\"pending\":{},\"askEmail\":{},\"askName\":{}}}",
         js(&title()),
         reg_open(),
         setting("close_at").parse::<u64>().unwrap_or(0),
@@ -1003,7 +1059,8 @@ fn phone_json(me: Option<&str>) -> String {
         mine.map_or("null".into(), |r| format!("{{\"id\":{},\"name\":{}}}", js(&r[1]), js(&r[2]))),
         me.is_some_and(can_spin),
         !setting("remote").is_empty(),
-        setting("ask_email") == "on"
+        false /* working email option removed */,
+        setting("ask_name") == "on"
     )
 }
 
@@ -1053,14 +1110,16 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"askName\":{},\"oneDevice\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
         js(&setting("pass")),
         setting("winner_spin") == "on",
         setting("mascot") != "off",
-        setting("ask_email") == "on",
+        false /* working email option removed */,
+        setting("ask_name") == "on",
+        setting("one_device") != "off",
         js(&setting("chars")),
         js(&setting("phrases")),
         reg_open(),
@@ -1072,7 +1131,7 @@ fn state_json() -> String {
         mtime(HUB),
         setting("bg_video") == "on",
         round(),
-        setting("repeat_win") == "on",
+        false, // earlier winners never win again; they register again after "Reset list"
         setting("cont_mins").parse::<u32>().unwrap_or(15).clamp(1, 120),
         js(&setting("cont_phrases")),
         js(&setting("win_phrases")),
@@ -1406,7 +1465,11 @@ mod tests {
         let people = vec![row("t", "ASWVN083", "=1+1")];
         let prizes = vec![row("First", "1", "TV")];
         let winners = vec![row("t", "First", "ASWVN083")];
-        assert!(xlsx(&people, &prizes, &winners, &[])
+        let lists = vec![
+            ("Reg 1 (07.12 09h35)".to_string(), people.clone()),
+            ("Reg 2 (current)".to_string(), people),
+        ];
+        assert!(xlsx(&lists, &prizes, &winners, &[])
             .unwrap()
             .starts_with(b"PK"));
     }
