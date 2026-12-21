@@ -1,2 +1,3 @@
 /target
-asw-event-*.txt
+asw-event-*.txt*
+/asw-event-data/

@@ -5,7 +5,9 @@
 use std::fs::{self, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const PORT: u16 = 8090;
@@ -27,12 +29,125 @@ const ABSENT: &str = "asw-event-absent.txt"; // time, prize, staff id (skipped w
 
 type Row = Vec<String>;
 
-fn path(file: &str) -> PathBuf {
-    let dir = std::env::current_exe()
+/// Each game has its own staff list, prizes, results and registered phones.
+/// Game 1 keeps the plain file names (also those of earlier versions); game N uses "asw-event-gameN-…".
+/// Requests are handled one at a time, so a plain global for the selected game is enough.
+static GAME: AtomicU32 = AtomicU32::new(1);
+const GAME_FILES: [&str; 8] = [
+    PEOPLE,
+    PRIZES,
+    WINNERS,
+    ABSENT,
+    HIST_PRIZES,
+    HIST_WINNERS,
+    HIST_ABSENT,
+    TOKENS,
+];
+const GAME_KEYS: [&str; 4] = ["round", "closed", "close_at", "remote"];
+
+const MAX_GAMES: u32 = 9;
+
+/// Selects a game until the end of the scope, then goes back to the previous one.
+struct InGame(u32);
+fn in_game(g: u32) -> InGame {
+    InGame(GAME.swap(g.clamp(1, MAX_GAMES), Ordering::Relaxed))
+}
+impl Drop for InGame {
+    fn drop(&mut self) {
+        GAME.store(self.0, Ordering::Relaxed);
+    }
+}
+
+/// How many games there are (2 unless more were added by hand or by an import).
+fn games() -> u32 {
+    setting("games").parse().unwrap_or(2).clamp(2, MAX_GAMES)
+}
+
+fn game() -> u32 {
+    GAME.load(Ordering::Relaxed)
+}
+
+/// Actual name of a data file (or of its dated backup) in game `g`.
+fn game_file(file: &str, g: u32) -> String {
+    let own = file.starts_with(IPS) || GAME_FILES.iter().any(|f| file.starts_with(f));
+    if g > 1 && own {
+        file.replacen("asw-event-", &format!("asw-event-game{g}-"), 1)
+    } else {
+        file.to_string()
+    }
+}
+
+fn game_key(key: &str, g: u32) -> String {
+    if g > 1 && GAME_KEYS.contains(&key) {
+        format!("game{g}.{key}")
+    } else {
+        key.to_string()
+    }
+}
+
+/// Folder next to the exe that holds every data file, so only the exe shows beside it.
+const DATA_DIR: &str = "asw-event-data";
+
+fn exe_dir() -> PathBuf {
+    std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-        .unwrap_or_default();
-    dir.join(file)
+        .unwrap_or_default()
+}
+
+fn path(file: &str) -> PathBuf {
+    path_in(&exe_dir(), &game_file(file, game()))
+}
+
+fn path_in(dir: &Path, name: &str) -> PathBuf {
+    let (data, beside) = (dir.join(DATA_DIR), dir.join(name));
+    let _ = fs::create_dir_all(&data);
+    let inside = data.join(name);
+    // A file that `tidy` could not move (locked by a sync tool, say) keeps working where it is.
+    if !data.is_dir() || (!inside.exists() && beside.exists()) {
+        beside
+    } else {
+        inside
+    }
+}
+
+/// Earlier versions kept the data files loose beside the exe: move them into the data folder.
+/// A file already in the folder wins; the loose one is kept next to it under a dated name.
+fn tidy(dir: &Path) {
+    let data = dir.join(DATA_DIR);
+    let _ = fs::create_dir_all(&data);
+    let shared = [SETTINGS, OLD_TITLE, IPS, BG, MUSIC, HUB];
+    let known: Vec<String> = (1..=MAX_GAMES)
+        .flat_map(|g| {
+            GAME_FILES
+                .iter()
+                .chain(&shared)
+                .map(move |f| game_file(f, g))
+        })
+        .collect();
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let Ok(name) = e.file_name().into_string() else {
+            continue;
+        };
+        let ours = known.iter().any(|k| {
+            name.strip_prefix(k.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        });
+        if !ours || !e.path().is_file() {
+            continue;
+        }
+        let mut to = data.join(&name);
+        if to.exists() {
+            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            to = data.join(format!("{name}.{stamp}.loose"));
+        }
+        for _ in 0..5 {
+            if fs::rename(e.path(), &to).is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
 }
 
 /// Tab-separated lines; fields are `clean`ed so they hold no tabs or newlines.
@@ -78,6 +193,7 @@ fn append(file: &str, fields: &[&str]) -> std::io::Result<()> {
 }
 
 fn setting(key: &str) -> String {
+    let key = game_key(key, game());
     read(SETTINGS, 2)
         .into_iter()
         .find(|r| r[0] == key)
@@ -88,9 +204,10 @@ fn setting(key: &str) -> String {
 fn set(pairs: &[(&str, &str)]) -> std::io::Result<()> {
     let mut rows = read(SETTINGS, 2);
     for (k, v) in pairs {
-        rows.retain(|r| r[0] != *k);
+        let k = game_key(k, game());
+        rows.retain(|r| r[0] != k);
         // Callers clean their values; only keep each record on one line here.
-        rows.push(vec![k.to_string(), v.replace(['\t', '\n', '\r'], " ")]);
+        rows.push(vec![k, v.replace(['\t', '\n', '\r'], " ")]);
     }
     write_all(SETTINGS, &rows)
 }
@@ -217,14 +334,27 @@ fn remove_test_staff() -> std::io::Result<()> {
     write_all(PRIZES, &rows)
 }
 
+/// "Reset list" backups of this game's staff list, oldest first.
+fn people_backups() -> Vec<String> {
+    let prefix = format!("{}.", game_file(PEOPLE, game()));
+    let dir = path(PEOPLE)
+        .parent()
+        .map(|d| d.to_path_buf())
+        .unwrap_or_default();
+    let mut v: Vec<String> = fs::read_dir(dir)
+        .map(|d| {
+            d.filter_map(|e| e.ok()?.file_name().into_string().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    v.retain(|n| n.starts_with(&prefix) && n.ends_with(".bak"));
+    v.sort();
+    v
+}
+
 /// Newest "Reset list" backup of the staff list, if any (its file name after the data folder).
 fn last_reset() -> Option<String> {
-    let dir = path(PEOPLE).parent()?.to_path_buf();
-    fs::read_dir(dir)
-        .ok()?
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n.starts_with(&format!("{PEOPLE}.")) && n.ends_with(".bak"))
-        .max()
+    people_backups().pop()
 }
 
 /// Undo the last "Reset list": bring the old list back, keeping anyone who registered since.
@@ -232,7 +362,7 @@ fn undo_reset() -> std::io::Result<()> {
     let Some(bak) = last_reset() else {
         return Ok(());
     };
-    let stamp = &bak[PEOPLE.len()..];
+    let stamp = &bak[game_file(PEOPLE, game()).len()..];
     for (file, cols, key) in [(PEOPLE, 3, 1), (TOKENS, 2, 0), (IPS, 2, 0)] {
         let old_name = format!("{file}{stamp}");
         let mut rows = read(&old_name, cols);
@@ -245,6 +375,21 @@ fn undo_reset() -> std::io::Result<()> {
         let _ = fs::rename(path(&old_name), path(&format!("{old_name}.undone")));
     }
     Ok(())
+}
+
+/// Rows to add for an imported list ("staff id<TAB>name" per line): bad IDs and anyone already
+/// registered (or repeated in the list) are left out; a missing name becomes the ID.
+fn import_rows(text: &str, have: &[Row], time: &str) -> Vec<Row> {
+    let mut seen: std::collections::HashSet<String> = have.iter().map(|r| r[1].clone()).collect();
+    text.lines()
+        .filter_map(|l| {
+            let (id, name) = l.split_once('\t').unwrap_or((l, ""));
+            let (id, name) = (staff_id(id)?, clean(name));
+            let name = if name.is_empty() { id.clone() } else { name };
+            seen.insert(id.clone())
+                .then(|| vec![time.to_string(), id, name, String::new()])
+        })
+        .collect()
 }
 
 fn epoch() -> u64 {
@@ -280,7 +425,8 @@ fn device(req: &Request) -> Option<String> {
 
 /// The latest winner may start the next draw from their phone, once, when the organiser allows it.
 fn can_spin(id: &str) -> bool {
-    setting("winner_spin") == "on"
+    !wheel_turning()
+        && setting("winner_spin") == "on"
         && setting("remote").is_empty()
         && read(WINNERS, 3).last().is_some_and(|w| w[2] == id)
         && next_prize(&prizes(), &read(WINNERS, 3)).is_some()
@@ -305,12 +451,17 @@ fn main() {
             None => return open(&admin),
         },
     };
+    tidy(&exe_dir()); // only now: an older copy still running would write its files back
+    GAME.store(
+        setting("game").parse().unwrap_or(1).clamp(1, games()),
+        Ordering::Relaxed,
+    );
     // First run: 50 test staff so the draw can be tried at once (removed in Settings).
-    if !path(PEOPLE).exists() {
+    if game() == 1 && !path(PEOPLE).exists() {
         let _ = add_test_staff();
     }
     // First run: sample prizes to test with (edit or delete in the Prizes table).
-    if !path(PRIZES).exists() {
+    if game() == 1 && !path(PRIZES).exists() {
         for p in [
             // Draw order: smallest prize first, the top prize last.
             ["Third Prize", "3", "AirPods Pro 3", "1"],
@@ -321,9 +472,135 @@ fn main() {
         }
     }
     open(&admin);
-    for req in server.incoming_requests() {
-        let _ = handle(req);
+    // Requests run one at a time in this loop, so quitting here never cuts off a file write.
+    let mut tabs = Tabs::default();
+    loop {
+        match server.recv_timeout(Duration::from_secs(1)) {
+            Ok(Some(req)) => {
+                tabs.note(&req, Instant::now());
+                let _ = handle(req);
+            }
+            Ok(None) => {}
+            Err(_) => return,
+        }
+        tabs.check(Instant::now(), alive);
+        if tabs.quit_at.is_some_and(|t| Instant::now() >= t) {
+            return;
+        }
     }
+}
+
+/// An organiser page open in the browser.
+struct Tab {
+    id: String,
+    last: Instant,       // last poll
+    pid: Option<String>, // the browser process that polls
+}
+
+/// When the last organiser page is closed the app quits by itself. That takes either the page's own
+/// goodbye or the end of its browser process (a browser that exits sends no goodbye). Silence alone
+/// never stops the app: the page may be minimised or the computer asleep.
+#[derive(Default)]
+struct Tabs {
+    open: Vec<Tab>,
+    closed: String, // a poll still in flight when its page closed must not count
+    checked: Option<Instant>,
+    quit_at: Option<Instant>,
+}
+
+impl Tabs {
+    const GRACE: Duration = Duration::from_secs(8); // a reload is back well within this
+    const SILENT: Duration = Duration::from_secs(8); // pages poll every 3 s
+
+    fn note(&mut self, req: &Request, now: Instant) {
+        let Some(from) = req.remote_addr().filter(|a| a.ip().is_loopback()) else {
+            return;
+        };
+        if let Some(id) = req.url().strip_prefix("/state?tab=") {
+            self.seen(id, now, || browser_pid(from.port()));
+        } else if let Some(id) = req.url().strip_prefix("/bye?tab=") {
+            self.bye(id, now);
+        }
+    }
+
+    fn seen(&mut self, id: &str, now: Instant, pid: impl Fn() -> Option<String>) {
+        if id == self.closed {
+            return;
+        }
+        match self.open.iter_mut().find(|t| t.id == id) {
+            Some(t) => t.last = now,
+            None => self.open.push(Tab {
+                id: id.to_string(),
+                last: now,
+                pid: pid(),
+            }),
+        }
+        self.quit_at = None;
+    }
+
+    fn bye(&mut self, id: &str, now: Instant) {
+        self.closed = id.to_string();
+        self.open.retain(|t| t.id != id);
+        if self.open.is_empty() {
+            self.quit_at = Some(now + Self::GRACE);
+        }
+    }
+
+    /// Forget silent pages whose browser is gone; quit if none is left.
+    fn check(&mut self, now: Instant, alive: impl Fn(&str) -> bool) {
+        let had = !self.open.is_empty();
+        let silent = |t: &Tab| now.duration_since(t.last) >= Self::SILENT;
+        if !self.open.iter().any(silent)
+            || self
+                .checked
+                .is_some_and(|c| now.duration_since(c) < Self::SILENT)
+        {
+            return;
+        }
+        self.checked = Some(now);
+        self.open
+            .retain(|t| !silent(t) || t.pid.as_deref().is_none_or(&alive));
+        if had && self.open.is_empty() && self.quit_at.is_none() {
+            self.quit_at = Some(now);
+        }
+    }
+}
+
+/// Run a Windows command without flashing a console window; its output, if it worked.
+#[cfg(windows)]
+fn run_hidden(cmd: &str, args: &[&str]) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new(cmd)
+        .args(args)
+        .creation_flags(0x0800_0000)
+        .output()
+        .ok()?;
+    let ok = out.status.success();
+    ok.then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+#[cfg(not(windows))]
+fn run_hidden(_: &str, _: &[&str]) -> Option<String> {
+    None
+}
+
+/// The process on this computer that connected to us from `port`.
+fn browser_pid(port: u16) -> Option<String> {
+    pid_of(&run_hidden("netstat", &["-ano", "-p", "TCP"])?, port)
+}
+
+fn pid_of(netstat: &str, port: u16) -> Option<String> {
+    let (from, to) = (format!("127.0.0.1:{port}"), format!("127.0.0.1:{PORT}"));
+    netstat.lines().find_map(|l| {
+        let c: Vec<&str> = l.split_whitespace().collect();
+        (c.len() == 5 && c[1] == from && c[2] == to && c[4] != "0").then(|| c[4].to_string())
+    })
+}
+
+/// If this cannot be found out, assume the process is still running.
+fn alive(pid: &str) -> bool {
+    let filter = format!("PID eq {pid}");
+    run_hidden("tasklist", &["/FI", &filter, "/FO", "CSV", "/NH"])
+        .is_none_or(|out| out.contains(&format!("\"{pid}\"")))
 }
 
 /// Stop whatever process is listening on PORT (found with netstat, so a renamed copy such as
@@ -410,14 +687,29 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             }
             return req.respond(Response::empty(204));
         }
-        return send_file(req, file);
+        // On its own thread: once a browser has buffered enough video it stops reading, and
+        // waiting for it here would freeze the whole app (registration included).
+        let file = path(file);
+        std::thread::spawn(move || send_file(req, file));
+        return Ok(());
     }
     let mut body = String::new();
     if *req.method() == Method::Post {
-        req.as_reader().take(64 << 10).read_to_string(&mut body)?;
+        // An imported staff list is larger than any form.
+        let max = if local && url == "/people/import" {
+            4 << 20
+        } else {
+            64 << 10
+        };
+        req.as_reader().take(max).read_to_string(&mut body)?;
     }
     let f = |k| field(&body, k).map(|v| clean(&v)).unwrap_or_default();
     let me = device(&req);
+    // An import fills the prizes of every game, not only the selected one.
+    let _in = match f("game").parse() {
+        Ok(g) if local && matches!(url.as_str(), "/prize" | "/prize/delete") => Some(in_game(g)),
+        _ => None,
+    };
     match (req.method(), url.as_str()) {
         (Method::Get, "/") => req.respond(html(PHONE)),
         (Method::Get, "/me") => req.respond(json(phone_json(me.as_deref()))),
@@ -425,7 +717,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             let id = staff_id(&f("id")).unwrap_or_default();
             // Only the Staff ID is required; without a name the ID stands in (editable later by the organiser).
             let name = match f("name") {
-                n if n.is_empty() => id.clone(),
+                n if n.is_empty() => known_name(&id).unwrap_or_else(|| id.clone()),
                 n => n,
             };
             let ask_email = false /* working email option removed */;
@@ -522,7 +814,10 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                     .with_header(hdr("Cache-Control", "no-cache")),
             )
         }
-        (Method::Get, "/applause.mp3") if local => send_bytes(req, APPLAUSE),
+        (Method::Get, "/applause.mp3") if local => {
+            std::thread::spawn(move || send_bytes(req, APPLAUSE)); // see send_file
+            Ok(())
+        }
         (Method::Get, "/admin") if local => req.respond(html(&admin_page())),
         (Method::Get, "/state") if local => req.respond(json(state_json())),
         (Method::Post, "/settings") if local => {
@@ -619,8 +914,37 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             set(&[("closed", "0"), ("close_at", "")])?;
             req.respond(Response::empty(204))
         }
+        (Method::Post, "/people/import") if local => {
+            let rows = import_rows(&body, &people(), &now());
+            for r in &rows {
+                append(PEOPLE, &r.iter().map(String::as_str).collect::<Vec<_>>())?;
+            }
+            req.respond(json(format!("{{\"added\":{}}}", rows.len())))
+        }
         (Method::Post, "/people/undo") if local => {
             undo_reset()?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/bye") if local => req.respond(Response::empty(204)), // see Tabs
+        (Method::Post, "/music-to-bg") if local => {
+            // The video uploaded for its sound becomes the background too (no second upload).
+            if !music_is_video() {
+                return req.respond(
+                    Response::from_string("The uploaded music is not a video.")
+                        .with_status_code(400),
+                );
+            }
+            fs::copy(path(MUSIC), path(BG))?;
+            set(&[("bg_video", "on")])?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Post, "/game") if local => {
+            let g = f("game").parse().unwrap_or(1).clamp(1, MAX_GAMES);
+            set(&[
+                ("game", &g.to_string()),
+                ("games", &games().max(g).to_string()),
+            ])?;
+            GAME.store(g, Ordering::Relaxed);
             req.respond(Response::empty(204))
         }
         (Method::Post, "/round/next") if local => {
@@ -632,6 +956,9 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             let qty = f("qty").parse::<u32>().unwrap_or(0);
             let spins = f("spins").parse::<u32>().unwrap_or(1).clamp(1, 5);
             let suspense = if f("suspense").is_empty() { "" } else { "on" };
+            if game() > games() {
+                set(&[("games", &game().to_string())])?;
+            }
             if !name.is_empty() && qty > 0 && !prizes().iter().any(|p| p[0] == name) {
                 append(
                     PRIZES,
@@ -727,6 +1054,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             match pick(&present, &prizes, &winners, &prize, random()) {
                 Ok(p) => {
                     append(WINNERS, &[&now(), &prize, &p[1]])?;
+                    HOLD.store(epoch() + HOLD_MAX, Ordering::Relaxed);
                     req.respond(Response::from_string(format!(
                         "{prize}\t{}\t{}",
                         p[1], p[2]
@@ -735,7 +1063,12 @@ fn handle(mut req: Request) -> std::io::Result<()> {
                 Err(e) => req.respond(Response::from_string(e).with_status_code(400)),
             }
         }
+        (Method::Post, "/shown") if local => {
+            HOLD.store(0, Ordering::Relaxed);
+            req.respond(Response::empty(204))
+        }
         (Method::Post, "/skip" | "/undo") if local => {
+            HOLD.store(0, Ordering::Relaxed);
             // Undo the win. /skip: winner not present, keep them out of later draws.
             // /undo: it was only a test spin, nothing is recorded.
             let (prize, id) = (f("prize"), f("id"));
@@ -750,74 +1083,37 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             req.respond(Response::empty(204))
         }
         (Method::Get, "/export") if local => {
-            // Every round of the day: history first, then the live round (tagged once there is history).
-            let live = |rows: Vec<Row>, col: usize| -> Vec<Row> {
-                let tagged = !read(HIST_PRIZES, 3).is_empty();
-                rows.into_iter()
-                    .map(|mut r| {
-                        if tagged {
-                            r[col] = format!("R{} · {}", round(), r[col]);
-                        }
-                        r
-                    })
-                    .collect()
-            };
-            let all =
-                |hist: Vec<Row>, cur: Vec<Row>| hist.into_iter().chain(cur).collect::<Vec<_>>();
-            // One participants sheet per "Reset list" (from its backup), then the current list.
-            let dir = path(PEOPLE)
-                .parent()
-                .map(|d| d.to_path_buf())
-                .unwrap_or_default();
-            let mut baks: Vec<String> = fs::read_dir(dir)
-                .map(|d| {
-                    d.filter_map(|e| e.ok()?.file_name().into_string().ok())
-                        .collect()
-                })
-                .unwrap_or_default();
-            baks.retain(|n| n.starts_with(&format!("{PEOPLE}.")) && n.ends_with(".bak"));
-            baks.sort();
-            let mut lists: Vec<(String, Vec<Row>)> = baks
-                .iter()
-                .enumerate()
-                .map(|(i, n)| {
-                    // "...txt.20261207-093500.bak" -> "Reg 1 (07.12 09h35)"
-                    let st = &n[PEOPLE.len() + 1..n.len() - 4];
-                    let when = match (st.get(6..8), st.get(4..6), st.get(9..11), st.get(11..13)) {
-                        (Some(d), Some(m), Some(h), Some(mi)) => format!(" ({d}.{m} {h}h{mi})"),
-                        _ => String::new(),
-                    };
-                    (format!("Reg {}{when}", i + 1), people_in(n))
-                })
-                .collect();
-            let cur = if lists.is_empty() {
-                "Participants".to_string()
+            let mut reports: Vec<Report> = (1..=games()).map(report).collect();
+            if reports.iter().any(|r| !r.is_empty()) {
+                reports.retain(|r| !r.is_empty());
             } else {
-                format!("Reg {} (current)", lists.len() + 1)
-            };
-            lists.push((cur, people()));
-            let bytes = xlsx(
-                &lists,
-                &all(prizes_in(HIST_PRIZES), live(prizes(), 0)),
-                &all(read(HIST_WINNERS, 3), live(read(WINNERS, 3), 1)),
-                &all(read(HIST_ABSENT, 3), live(read(ABSENT, 3), 1)),
-            )
-            .map_err(std::io::Error::other)?;
-            let name = chrono::Local::now().format("ASW-Event-%Y%m%d-%H%M.xlsx");
-            req.respond(
-                Response::from_data(bytes)
-                    .with_header(hdr(
-                        "Content-Type",
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    ))
-                    .with_header(hdr(
-                        "Content-Disposition",
-                        &format!("attachment; filename=\"{name}\""),
-                    )),
-            )
+                reports.truncate(1);
+            }
+            let bytes = xlsx(&reports).map_err(std::io::Error::other)?;
+            send_xlsx(req, bytes, "ASW-Event")
+        }
+        (Method::Get, "/people/export") if local => {
+            let bytes = staff_xlsx(&report(game())).map_err(std::io::Error::other)?;
+            send_xlsx(req, bytes, &format!("ASW-Staff-Game{}", game()))
         }
         _ => req.respond(Response::from_string("Not found").with_status_code(404)),
     }
+}
+
+/// Download as "<name>-<date>-<time>.xlsx".
+fn send_xlsx(req: Request, bytes: Vec<u8>, name: &str) -> std::io::Result<()> {
+    let when = chrono::Local::now().format("%Y%m%d-%H%M");
+    req.respond(
+        Response::from_data(bytes)
+            .with_header(hdr(
+                "Content-Type",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ))
+            .with_header(hdr(
+                "Content-Disposition",
+                &format!("attachment; filename=\"{name}-{when}.xlsx\""),
+            )),
+    )
 }
 
 /// Form sends only the digits; the "ASWVN" prefix is fixed. Accepts a pasted full ID too.
@@ -936,16 +1232,194 @@ fn won_by(winners: &[Row], person: &Row) -> Vec<String> {
         .collect()
 }
 
-fn xlsx(
-    lists: &[(String, Vec<Row>)],
-    prizes: &[Row],
-    winners: &[Row],
-    absent: &[Row],
-) -> Result<Vec<u8>, rust_xlsxwriter::XlsxError> {
+/// Everything the Excel file shows for one game.
+struct Report {
+    game: u32,
+    lists: Vec<(String, Vec<Row>)>, // one per "Reset list" (from its backup), then the current list
+    prizes: Vec<Row>,
+    winners: Vec<Row>,
+    absent: Vec<Row>,
+}
+
+impl Report {
+    fn is_empty(&self) -> bool {
+        self.winners.is_empty() && self.lists.iter().all(|(_, l)| l.is_empty())
+    }
+}
+
+fn report(g: u32) -> Report {
+    let _in = in_game(g);
+    // Every round of the day: history first, then the live round (tagged once there is history).
+    let tagged = !read(HIST_PRIZES, 3).is_empty();
+    let live = |rows: Vec<Row>, col: usize| -> Vec<Row> {
+        rows.into_iter()
+            .map(|mut r| {
+                if tagged {
+                    r[col] = format!("R{} · {}", round(), r[col]);
+                }
+                r
+            })
+            .collect()
+    };
+    let all = |hist: Vec<Row>, cur: Vec<Row>| hist.into_iter().chain(cur).collect::<Vec<_>>();
+    let base = game_file(PEOPLE, g).len();
+    let mut lists: Vec<(String, Vec<Row>)> = people_backups()
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            // "...txt.20261207-093500.bak" -> "Reg 1 (07.12 09h35)"
+            let st = &n[base + 1..n.len() - 4];
+            let when = match (st.get(6..8), st.get(4..6), st.get(9..11), st.get(11..13)) {
+                (Some(d), Some(m), Some(h), Some(mi)) => format!(" ({d}.{m} {h}h{mi})"),
+                _ => String::new(),
+            };
+            (format!("Reg {}{when}", i + 1), people_in(n))
+        })
+        .collect();
+    let cur = if lists.is_empty() {
+        "Participants".to_string()
+    } else {
+        format!("Reg {} (current)", lists.len() + 1)
+    };
+    lists.push((cur, people()));
+    Report {
+        game: g,
+        lists,
+        prizes: all(prizes_in(HIST_PRIZES), live(prizes(), 0)),
+        winners: all(read(HIST_WINNERS, 3), live(read(WINNERS, 3), 1)),
+        absent: all(read(HIST_ABSENT, 3), live(read(ABSENT, 3), 1)),
+    }
+}
+
+/// Only the people now in this game's list; the file can be imported again.
+fn staff_xlsx(g: &Report) -> Result<Vec<u8>, rust_xlsxwriter::XlsxError> {
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let bold = rust_xlsxwriter::Format::new().set_bold();
+    let ws = wb.add_worksheet().set_name("Staff List")?;
+    let head = [
+        ("No.", 6),
+        ("Staff ID", 14),
+        ("Full Name", 32),
+        ("Registered", 20),
+        ("Note", 40),
+    ];
+    for (c, (h, w)) in head.iter().enumerate() {
+        ws.write_string_with_format(0, c as u16, *h, &bold)?;
+        ws.set_column_width(c as u16, *w)?;
+    }
+    let people = g.lists.last().map_or(&[][..], |(_, l)| l);
+    for (i, p) in people.iter().enumerate() {
+        let row = i as u32 + 1;
+        ws.write_number(row, 0, row as f64)?;
+        let n = note(&g.winners, &g.absent, &p[1]);
+        for (c, v) in [&p[1], &p[2], &p[0], &n].iter().enumerate() {
+            ws.write_string(row, c as u16 + 1, *v)?;
+        }
+    }
+    ws.autofilter(0, 0, people.len() as u32, head.len() as u16 - 1)?;
+    ws.set_freeze_panes(1, 0)?;
+    wb.save_to_buffer()
+}
+
+/// The latest real name of `id` in these lists (a name equal to the ID means none was given).
+fn name_in(lists: &[(String, Vec<Row>)], id: &str) -> Option<String> {
+    let mut rows = lists.iter().rev().flat_map(|(_, l)| l);
+    rows.find(|p| p[1] == id && p[2] != id && !p[2].is_empty())
+        .map(|p| p[2].clone())
+}
+
+/// Someone who registers with only a Staff ID may already be named in this or another game.
+fn known_name(id: &str) -> Option<String> {
+    let own = game();
+    std::iter::once(own)
+        .chain((1..=games()).filter(|g| *g != own))
+        .find_map(|g| name_in(&report(g).lists, id))
+}
+
+/// "R2 · First Prize" -> ("2", "First Prize"); without a round tag the round is empty.
+fn split_round(prize: &str) -> (&str, &str) {
+    prize
+        .strip_prefix('R')
+        .and_then(|p| p.split_once(" · "))
+        .filter(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap_or(("", prize))
+}
+
+/// Header and rows of the "Winners" sheet, in draw order, game by game.
+fn winner_rows(games: &[Report]) -> Vec<Vec<String>> {
+    let rounds = games.iter().any(|g| {
+        let mut w = g.winners.iter();
+        w.any(|w| !split_round(&w[1]).0.is_empty())
+    });
+    let mut head = vec![
+        "Game",
+        "Round",
+        "Prize",
+        "Value",
+        "Staff ID",
+        "Full Name",
+        "Draw Time",
+    ];
+    if !rounds {
+        head.remove(1);
+    }
+    let mut out = vec![head.into_iter().map(String::from).collect::<Vec<_>>()];
+    for g in games {
+        for w in &g.winners {
+            let value = g.prizes.iter().find(|p| p[0] == w[1]).map_or("", |p| &p[2]);
+            let name = name_in(&g.lists, &w[2])
+                .or_else(|| games.iter().find_map(|o| name_in(&o.lists, &w[2])))
+                .unwrap_or_else(|| "(no name given)".into());
+            let (round, prize) = split_round(&w[1]);
+            let mut row = vec![format!("Game {}", g.game)];
+            if rounds {
+                row.push(round.into());
+            }
+            row.extend([prize.into(), value.into(), w[2].clone(), name, w[0].clone()]);
+            out.push(row);
+        }
+    }
+    out
+}
+
+fn xlsx(games: &[Report]) -> Result<Vec<u8>, rust_xlsxwriter::XlsxError> {
     let mut wb = rust_xlsxwriter::Workbook::new();
     let bold = rust_xlsxwriter::Format::new().set_bold();
     // write_string everywhere: text stays text, never runs as a formula.
-    for (sheet, people) in lists {
+    let many = games.len() > 1;
+    // The results come first: that is the sheet people open the file for.
+    let rows = winner_rows(games);
+    let ws = wb.add_worksheet().set_name("Winners")?;
+    for (i, r) in rows.iter().enumerate() {
+        for (c, v) in r.iter().enumerate() {
+            if i == 0 {
+                ws.write_string_with_format(0, c as u16, v, &bold)?;
+            } else {
+                ws.write_string(i as u32, c as u16, v)?;
+            }
+        }
+    }
+    for (c, h) in rows[0].iter().enumerate() {
+        let w = match h.as_str() {
+            "Prize" => 24,
+            "Full Name" => 32,
+            "Draw Time" => 20,
+            "Value" => 16,
+            _ => 12,
+        };
+        ws.set_column_width(c as u16, w)?;
+    }
+    ws.autofilter(0, 0, rows.len() as u32 - 1, rows[0].len() as u16 - 1)?;
+    ws.set_freeze_panes(1, 0)?;
+    for (g, (sheet, people)) in games
+        .iter()
+        .flat_map(|g| g.lists.iter().map(move |l| (g, l)))
+    {
+        let sheet = if many {
+            format!("G{} {sheet}", g.game)
+        } else {
+            sheet.clone()
+        };
         let ws = wb.add_worksheet().set_name(sheet)?;
         for (c, h) in ["No.", "Time", "Staff ID", "Full Name", "Note"]
             .iter()
@@ -959,7 +1433,7 @@ fn xlsx(
             for (c, v) in r.iter().take(3).enumerate() {
                 ws.write_string(row, c as u16 + 1, v)?;
             }
-            let n = note(winners, absent, &r[1]);
+            let n = note(&g.winners, &g.absent, &r[1]);
             if !n.is_empty() {
                 ws.write_string(row, 4, n)?;
             }
@@ -967,29 +1441,6 @@ fn xlsx(
         for (c, w) in [6, 20, 14, 32, 40].iter().enumerate() {
             ws.set_column_width(c as u16, *w)?;
         }
-    }
-    let ws = wb.add_worksheet().set_name("Winners")?;
-    for (c, h) in ["Prize", "Value", "Staff ID", "Full Name", "Draw Time"]
-        .iter()
-        .enumerate()
-    {
-        ws.write_string_with_format(0, c as u16, *h, &bold)?;
-    }
-    for (i, w) in winners.iter().enumerate() {
-        let row = i as u32 + 1;
-        let value = prizes.iter().find(|p| p[0] == w[1]).map_or("", |p| &p[2]);
-        let who = lists
-            .iter()
-            .rev()
-            .flat_map(|(_, l)| l)
-            .find(|p| p[1] == w[2]);
-        let name = who.map_or("", |p| &p[2]);
-        for (c, v) in [&w[1], value, &w[2], name, &w[0]].iter().enumerate() {
-            ws.write_string(row, c as u16, *v)?;
-        }
-    }
-    for (c, w) in [24, 16, 14, 32, 20].iter().enumerate() {
-        ws.set_column_width(c as u16, *w)?;
     }
     wb.save_to_buffer()
 }
@@ -1039,9 +1490,21 @@ fn wifi_qr(ssid: &str, pass: &str) -> String {
     }
 }
 
+/// Until when (epoch seconds) phones must not learn the newest winner: the wheel is still turning on
+/// the big screen. The organiser's page ends it with /shown; the time limit covers a page that was closed.
+static HOLD: AtomicU64 = AtomicU64::new(0);
+const HOLD_MAX: u64 = 90; // longer than the longest draw: 5 spins and a suspense finish take about 60 s
+
+fn wheel_turning() -> bool {
+    epoch() < HOLD.load(Ordering::Relaxed)
+}
+
 /// What a phone sees: registration state, its own registration, the draw in progress.
 fn phone_json(me: Option<&str>) -> String {
-    let (people, winners, prizes) = (people(), read(WINNERS, 3), prizes());
+    let (people, mut winners, prizes) = (people(), read(WINNERS, 3), prizes());
+    if wheel_turning() {
+        winners.pop();
+    }
     let mine = me.and_then(|id| people.iter().find(|r| r[1] == id));
     let next = next_prize(&prizes, &winners)
         .and_then(|n| prizes.iter().find(|p| p[0] == n))
@@ -1084,6 +1547,16 @@ fn state_json() -> String {
             .to_string()
     };
     let list = |v: Vec<String>| v.iter().map(|x| js(x)).collect::<Vec<_>>().join(",");
+    let per_game: Vec<String> = (1..=games())
+        .map(|g| {
+            let _in = in_game(g);
+            format!(
+                "{{\"prizes\":[{}],\"drawn\":{}}}",
+                list(read(PRIZES, 3).iter().map(|p| p[0].clone()).collect()),
+                read(WINNERS, 3).len()
+            )
+        })
+        .collect();
     let ppl: Vec<String> = people
         .iter()
         .map(|r| {
@@ -1118,7 +1591,10 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"askName\":{},\"oneDevice\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"musicVideo\":{},\"games\":[{}],\"game\":{},\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"askName\":{},\"oneDevice\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        music_is_video(),
+        per_game.join(","),
+        game(),
         people.iter().filter(|r| is_test(&r[1])).count(),
         js(&title()),
         js(&setting("ssid")),
@@ -1220,10 +1696,19 @@ fn is_video(d: &[u8]) -> bool {
     d.get(4..8) == Some(b"ftyp") || d.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
 }
 
+fn music_is_video() -> bool {
+    let mut head = [0; 12];
+    fs::File::open(path(MUSIC))
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && is_video(&head)
+        && !head[8..].starts_with(b"M4A") // sound only
+}
+
 /// Serve an uploaded file, reading only the requested range (videos can be large).
-fn send_file(req: Request, file: &str) -> std::io::Result<()> {
+fn send_file(req: Request, file: PathBuf) -> std::io::Result<()> {
     use std::io::{Seek, SeekFrom};
-    let Ok(mut f) = fs::File::open(path(file)) else {
+    let Ok(mut f) = fs::File::open(file) else {
         return req.respond(Response::empty(404));
     };
     let len = f.metadata()?.len() as usize;
@@ -1372,6 +1857,116 @@ mod tests {
     }
 
     #[test]
+    fn games_have_own_files() {
+        assert_eq!(game_file(PEOPLE, 1), "asw-event-data.txt");
+        assert_eq!(game_file(PEOPLE, 2), "asw-event-game2-data.txt");
+        let bak = "asw-event-data.txt.20261207-093500.bak";
+        let bak2 = game_file(bak, 2);
+        assert_eq!(bak2, "asw-event-game2-data.txt.20261207-093500.bak");
+        assert_eq!(game_file(&bak2, 2), bak2); // an actual name is not mapped twice
+        assert_eq!(game_file(IPS, 2), "asw-event-game2-ips.txt");
+        assert_eq!(game_file(SETTINGS, 2), SETTINGS);
+        assert_eq!(game_key("closed", 2), "game2.closed");
+        assert_eq!(game_key("title", 2), "title");
+    }
+
+    #[test]
+    fn winners_sheet_has_game_prize_and_name() {
+        let r = |v: [&str; 3]| v.map(String::from).to_vec();
+        let g = |game, name: &str, prize: &str, value: &str| Report {
+            game,
+            lists: vec![("L".into(), vec![r(["t", "ASWVN083", name])])],
+            prizes: vec![r([prize, "1", value])],
+            winners: vec![r(["09:00", prize, "ASWVN083"])],
+            absent: vec![],
+        };
+        // Game 2 was joined with the ID only, so the name comes from game 1.
+        let rows = winner_rows(&[
+            g(1, "Quốc An", "Giải Ba", "100k"),
+            g(2, "ASWVN083", "R2 · Giải Ba", "150k"),
+        ]);
+        assert_eq!(rows[0][..3], ["Game", "Round", "Prize"]);
+        assert_eq!(
+            rows[1],
+            [
+                "Game 1",
+                "",
+                "Giải Ba",
+                "100k",
+                "ASWVN083",
+                "Quốc An",
+                "09:00"
+            ]
+        );
+        assert_eq!(
+            rows[2],
+            [
+                "Game 2",
+                "2",
+                "Giải Ba",
+                "150k",
+                "ASWVN083",
+                "Quốc An",
+                "09:00"
+            ]
+        );
+        let alone = winner_rows(&[g(1, "ASWVN083", "Rượu · vang", "")]);
+        assert_eq!(alone[1][1], "Rượu · vang");
+        assert_eq!(alone[1][4], "(no name given)");
+    }
+
+    #[test]
+    fn quits_only_after_the_last_page_closes() {
+        let t = Instant::now();
+        let at = |s| t + Duration::from_secs(s);
+        let pid = || Some("42".to_string());
+        let mut tabs = Tabs::default();
+        tabs.check(at(0), |_| false);
+        assert!(tabs.quit_at.is_none()); // nothing opened yet
+        tabs.seen("a", t, pid);
+        tabs.seen("b", t, pid);
+        tabs.bye("a", at(1));
+        assert!(tabs.quit_at.is_none()); // b is still open
+        tabs.bye("b", at(2));
+        assert_eq!(tabs.quit_at, Some(at(10)));
+        tabs.seen("b", at(3), pid); // late poll of the closed page
+        assert!(tabs.quit_at.is_some());
+        tabs.seen("c", at(4), pid); // reload
+        assert!(tabs.quit_at.is_none());
+        tabs.check(at(500), |_| true); // silent, but the browser still runs
+        assert!(tabs.quit_at.is_none());
+        tabs.seen("c", at(600), pid);
+        tabs.check(at(605), |_| false); // polled just now
+        assert!(tabs.quit_at.is_none());
+        tabs.check(at(620), |p| p != "42"); // browser gone
+        assert_eq!(tabs.quit_at, Some(at(620)));
+    }
+
+    #[test]
+    fn finds_the_browser_process() {
+        let out = format!(
+            "  TCP  0.0.0.0:{PORT}  0.0.0.0:0  LISTENING  7\r\n  TCP  127.0.0.1:{PORT}  127.0.0.1:5000  ESTABLISHED  7\r\n  TCP  127.0.0.1:5000  127.0.0.1:{PORT}  ESTABLISHED  42\r\n"
+        );
+        assert_eq!(pid_of(&out, 5000).as_deref(), Some("42"));
+        assert_eq!(pid_of(&out, 5001), None);
+    }
+
+    #[test]
+    fn imports_list() {
+        let have = vec![row("t", "ASWVN083", "Ann")];
+        let text =
+            "083\tAnn again\nASWVN084\tNguyễn  Văn A\r\n84\tToo short\n084\tRepeat\n085\t\n\n";
+        let got = import_rows(text, &have, "now");
+        assert_eq!(
+            got,
+            [
+                ["now", "ASWVN084", "Nguyễn Văn A", ""],
+                ["now", "ASWVN085", "ASWVN085", ""]
+            ]
+        );
+    }
+
+    #[test]
     fn netstat_parse() {
         let out = "  Proto  Local Address   Foreign Address  State      PID\n  TCP    0.0.0.0:8090    0.0.0.0:0        LISTENING  4321\n  TCP    [::]:8090       [::]:0           LISTENING  4321\n  TCP    0.0.0.0:18090   0.0.0.0:0        LISTENING  99\n  TCP    192.168.1.2:8090 1.2.3.4:5000    ESTABLISHED 4321\n";
         assert_eq!(listening_pids(out, 8090), ["4321"]);
@@ -1401,7 +1996,15 @@ mod tests {
     /// The only test that touches data files (they live next to the test exe).
     #[test]
     fn edited_id_keeps_earlier_round_win() {
-        let files = [PEOPLE, WINNERS, ABSENT, HIST_WINNERS, HIST_ABSENT, TOKENS, IPS];
+        let files = [
+            PEOPLE,
+            WINNERS,
+            ABSENT,
+            HIST_WINNERS,
+            HIST_ABSENT,
+            TOKENS,
+            IPS,
+        ];
         write_all(PEOPLE, &[row("2026-01-01 08:00:00", "ASWVN083", "Ann")]).unwrap();
         let win = row("2026-01-01 09:00:00", "R1 · First", "ASWVN083");
         write_all(HIST_WINNERS, &[win]).unwrap();
@@ -1415,6 +2018,33 @@ mod tests {
         assert_eq!(person[0][1], "ASWVN084");
         assert!(won_since(&won[0], &person[0]));
         assert_eq!(away[0][2], "ASWVN084");
+    }
+
+    #[test]
+    fn old_files_move_into_the_data_folder() {
+        let dir = std::env::temp_dir().join(format!("asw-tidy-{}", std::process::id()));
+        let data = dir.join(DATA_DIR);
+        fs::create_dir_all(&data).unwrap();
+        let bak = "asw-event-game2-data.txt.20261207-093500.bak";
+        let moved = [PEOPLE, "asw-event-game2-ips.txt", BG, MUSIC, bak];
+        let stay = ["asw-event.exe", "asw-event-old-4.0.18.exe", "my.txt"];
+        for f in moved.iter().chain(&stay) {
+            fs::write(dir.join(f), f).unwrap();
+        }
+        fs::write(data.join(WINNERS), "inside").unwrap();
+        fs::write(dir.join(WINNERS), "loose").unwrap();
+        assert_eq!(path_in(&dir, PEOPLE), dir.join(PEOPLE)); // not moved yet: still found
+        tidy(&dir);
+        for f in moved {
+            assert!(!dir.join(f).exists());
+            assert_eq!(fs::read_to_string(path_in(&dir, f)).unwrap(), f);
+        }
+        assert!(stay.iter().all(|f| dir.join(f).exists()));
+        assert_eq!(fs::read_to_string(data.join(WINNERS)).unwrap(), "inside");
+        let kept = fs::read_dir(&data).unwrap().flatten();
+        let kept = kept.filter(|e| e.path().extension().is_some_and(|x| x == "loose"));
+        assert_eq!(kept.count(), 1);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1492,12 +2122,18 @@ mod tests {
         let people = vec![row("t", "ASWVN083", "=1+1")];
         let prizes = vec![row("First", "1", "TV")];
         let winners = vec![row("t", "First", "ASWVN083")];
-        let lists = vec![
-            ("Reg 1 (07.12 09h35)".to_string(), people.clone()),
-            ("Reg 2 (current)".to_string(), people),
-        ];
-        assert!(xlsx(&lists, &prizes, &winners, &[])
-            .unwrap()
-            .starts_with(b"PK"));
+        let game = |game| Report {
+            game,
+            lists: vec![
+                ("Reg 1 (07.12 09h35)".to_string(), people.clone()),
+                ("Reg 2 (current)".to_string(), people.clone()),
+            ],
+            prizes: prizes.clone(),
+            winners: winners.clone(),
+            absent: vec![],
+        };
+        assert!(xlsx(&[game(1)]).unwrap().starts_with(b"PK"));
+        // Sheet names must stay unique when both games are exported.
+        assert!(xlsx(&[game(1), game(2)]).unwrap().starts_with(b"PK"));
     }
 }

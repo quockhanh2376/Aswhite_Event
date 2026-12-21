@@ -79,13 +79,23 @@ body.asking #cont{top:3%}body.asking .mascot{pointer-events:none}body.asking #co
 .wqr{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:136px;border:3px solid #8b3dff;border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 0 14px rgba(139,61,255,.35)}
 .wqr img{display:block;width:100%;padding:6px;box-sizing:border-box}
 .qlbl{background:linear-gradient(90deg,#7c3aed,#9333ea);color:#fff;font-weight:800;font-size:11.5px;text-align:center;padding:3px 4px;white-space:nowrap}
-/* Enlarge a QR code: above the mascots (105) so nothing covers it while people scan. */
+/* Enlarge QR codes on the stage itself, so the staff list always stays visible. */
 .qlbl{display:flex;align-items:center;justify-content:center;gap:4px}
 .qz{background:rgba(255,255,255,.25);border-radius:5px;font-size:12px;line-height:1;padding:3px 4px}.qz:hover{background:rgba(255,255,255,.5)}
-#qrZoom{z-index:120;cursor:zoom-out}
-#qrZoom .pop{animation:none;min-width:0;max-width:98vw;padding:2.5vh 2.5vw}
-#qzBody{display:flex;justify-content:center;gap:3vw;--q:min(59.4vh,72vw)}
-#qzBody.two{--q:min(57.6vh,37.8vw)}
+/* One code covers only the wheel; both codes cover the left and centre of the stage.
+   The QR images carry their own white margin, so they overlap a little without touching the codes. */
+#qrPair{position:absolute;left:6px;top:78px;width:1184px;height:808px;z-index:50;background:#fff;color:#1e1b4b;border-radius:18px;overflow:hidden;cursor:zoom-out;display:none;flex-direction:column;justify-content:center;text-align:center;box-shadow:0 0 30px rgba(251,191,36,.75)}
+body.qrone #qrPair{display:flex;left:480px;width:600px;top:92px;height:716px}
+body.qrone #qrPair .row{--q:535px}
+body.qrpair #qrPair{display:flex}
+#qrPair .row{display:flex;justify-content:center;--q:638px}
+#qrPair .qz1{flex:none}#qrPair .qz1+.qz1{margin-left:-55px}
+#qrPair .qzcode{padding:0;border-radius:0;background:none}
+#qrPair h2{font-family:Montserrat,sans-serif;font-weight:900;font-size:32px;color:#d97706}
+#qrPair .qzinfo{margin:0 60px;font-size:24px}
+body.qrpair .main-grid{grid-template-columns:440px 1fr 380px}
+body.qrpair #list th:last-child,body.qrpair #rows td.acts{display:none}
+body.qrpair .mascot,body.qrone .mascot{visibility:hidden}
 .qz1{width:var(--q)}
 .qzcode{width:var(--q);height:var(--q);background:#fff;border-radius:16px;padding:10px}
 .qzcode>*{display:block;width:100%;height:100%}
@@ -132,6 +142,21 @@ body.asking #cont{top:3%}body.asking .mascot{pointer-events:none}body.asking #co
 #prizeForm label{flex:1;font-size:11px;font-weight:700;color:#2f3c63}
 #prizeForm input,#prizeForm select{width:100%;margin-top:2px;padding:5px 7px;font:inherit;font-size:12.5px;border:1.5px solid #cbd7f7;border-radius:7px;background:#fff}
 .add{margin:6px 10px 6px;padding:6px;border-radius:9px;background:linear-gradient(180deg,#2998ff,#1454d6);color:#fff;font-weight:800;font-size:13px}
+/* Prizes: as much height as possible for the list itself. */
+.col:has(>#prizeCard){margin-bottom:-10px;gap:10px}
+.col:has(>#prizeCard) .scan-body{padding:9px 14px 7px;gap:7px}
+.col:has(>#prizeCard) .url-bar{padding-top:5px}
+.col:has(>#prizeCard) .credit{margin-top:-24px;line-height:17px;font-size:12px}
+.col:has(>#prizeCard) .card-head{padding-top:7px;padding-bottom:7px}
+#prizeForm{padding-top:5px}#prizeForm input,#prizeForm select{margin-top:1px;padding:3px 7px}
+.add{margin:5px 10px 4px;padding:3px;font-size:12.5px;line-height:15px}
+#prizeCard .tbl th{padding:4px 5px}#prizeCard .tbl td{padding:3px 5px}
+#prizeRows .grip{letter-spacing:-.5px}
+#prizeRows td:nth-child(2),#prizeRows td:nth-child(3){white-space:nowrap;max-width:80px;overflow:hidden;text-overflow:ellipsis}
+#prizeCard .winner-cell{padding:0 6px 0 2px}
+.wbtn{display:flex;align-items:center;gap:2px;width:70px;padding:2px 4px;border-radius:5px;background:#fff3cd;color:#92400e;font-size:11.5px;font-weight:700}
+.wbtn span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+#prizeRows tr.wins{cursor:default}#prizeCard tr.wins td{background:#fffbeb;max-width:none;white-space:normal;padding:4px 10px;font-size:12px}
 tr.nextrow td{background:#e0f2fe}
 #prizeRows tr{cursor:grab}
 #prizeRows .grip{white-space:nowrap;color:#64748b}
@@ -204,6 +229,14 @@ body.spinning .rim .bezel{animation:none}
 .hub-in.has-img{background:#fff}.hub-in.has-img>:not(img){display:none}
 .again{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Montserrat,sans-serif;font-size:44px;font-weight:900;text-shadow:0 0 18px #ff3d7f,0 4px 8px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;z-index:20}
 .again.show{opacity:1}
+/* Last 10 seconds of the top prize, over the hub so the names under the pointer stay visible. */
+#cd10{position:absolute;inset:0;margin:auto;width:196px;height:196px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 118px/1 Montserrat,sans-serif;color:#fff3b0;background:radial-gradient(circle at 50% 35%,#5c162e,#2b0714);border:7px solid #ffd54f;box-shadow:0 0 40px rgba(255,213,79,.75);text-shadow:0 4px 10px rgba(0,0,0,.7);z-index:15;pointer-events:none}
+#cd10[hidden]{display:none}
+#cd10 b{animation:countPop .9s ease-out both}
+#cd10.last{color:#fff;font-size:146px;background:radial-gradient(circle at 50% 35%,#ff3b3b,#8b0000);box-shadow:0 0 70px rgba(255,50,50,.95);animation:countShake .12s linear infinite}
+#cd10.zero{animation:none}
+@keyframes countPop{0%{transform:scale(1.5)}25%{transform:scale(1)}100%{transform:scale(.92)}}
+@keyframes countShake{25%{transform:translate(2px,-2px)}75%{transform:translate(-2px,2px)}}
 .pedestal{margin-top:-22px;display:flex;flex-direction:column;align-items:center;z-index:2}
 .neck{width:150px;height:26px;background:linear-gradient(90deg,#78350f,#fbbf24 30%,#fef08a 50%,#f59e0b 75%,#78350f);clip-path:polygon(15% 0,85% 0,100% 100%,0 100%)}
 .disc{width:290px;height:32px;border-radius:50%;background:linear-gradient(180deg,#9333ea,#4c1d95 65%,#2e1065);border:3px solid #facc15;box-shadow:0 8px 20px rgba(0,0,0,.75),0 0 20px rgba(250,204,21,.5);margin-top:-6px}
@@ -317,7 +350,29 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .form{text-align:left;font-size:15px;width:min(1080px,94vw)}
 .form>.btns{position:sticky;bottom:-4vh;margin:1em -4vw -4vh;padding:12px 0;background:linear-gradient(180deg,rgba(255,243,196,.85),#fff3c4);border-top:1.5px solid #fde68a;z-index:2}
-body:has(#settings.show) .mascot{visibility:hidden}
+body:has(#settings.show) .mascot,body:has(#importBox.show) .mascot{visibility:hidden}
+.imp{margin-left:auto;margin-right:6px;padding:4px 10px;z-index:1;font-size:13px}.card-head:has(>.imp){padding-left:12px;padding-right:10px;white-space:nowrap;font-size:15.5px}.imp+input+.total-pill{padding:3px 9px;font-size:12.5px}
+body.qrpair .imp,body.qrpair .iemenu{display:none}
+.iemenu{position:absolute;right:120px;top:4px;z-index:20;width:290px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(8,4,36,.45),0 0 0 1.5px #96d4ff}
+.iemenu button{display:block;width:100%;padding:9px 12px;border-radius:8px;background:none;color:#192242;font-weight:800;font-size:14px;text-align:left}
+.iemenu button:hover:enabled{background:#e7f0ff}.iemenu button:disabled{opacity:.45;cursor:default}
+.iemenu small{display:block;margin-top:1px;font-weight:600;font-size:12px;color:#5b6689}
+#importBox .pop{width:min(900px,94vw);max-height:92vh;display:flex;flex-direction:column;text-align:left;font-size:15px;padding:24px 30px;cursor:default}
+#importBox h2{text-transform:none;color:#1e1b4b}
+#importBox .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0}
+#importBox select{width:100%;margin-top:3px;padding:7px;font:inherit;border:1.5px solid #cbd7f7;border-radius:8px;background:#fff}
+#importBox label{font-weight:700}#importBox .good{color:#15803d}#importBox .bad{color:#b91c1c}
+#importBox .scroll{border:1.5px solid #dbe4ff;border-radius:10px;background:#fff;min-height:120px}
+#importBox tr.bad td{background:#fef2f2;color:#b91c1c}
+.games{display:flex;max-width:215px;overflow-x:auto;scrollbar-width:none;gap:3px;margin-left:auto;margin-right:8px;padding:3px;border-radius:10px;background:rgba(10,5,60,.35);z-index:1}
+.games button{flex:none;padding:4px 10px;border-radius:7px;background:transparent;color:#dbe4ff;font-weight:800;font-size:13px}
+.games button.on{background:linear-gradient(180deg,#ffe066,#f59f00);color:#3d2600}
+#importBox .btns button:disabled{opacity:.5}
+#importBox .check[hidden]{display:none!important}
+#impStaff{display:flex;flex-direction:column;min-height:0;flex:1}
+#impPrize{margin-top:12px;padding-top:10px;border-top:2px solid #fde68a}
+#impPrize .scroll{max-height:210px;min-height:0}#impPrize .check{margin-top:8px}
+#importBox .check input{width:18px;height:18px}
 .form .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 2.2em;align-items:start}
 .form h3{margin:1em 0 0;padding-bottom:.25em;border-bottom:2px solid #fde68a;font-size:1.05em;color:#7c2d12}
 .form .cols h3:first-child{margin-top:.4em}
@@ -327,8 +382,10 @@ body:has(#settings.show) .mascot{visibility:hidden}
 .form label{display:block;font-weight:700;margin-top:.8em}
 .form input[type=number],.form input[type=text],.form input:not([type]),.form input[type=file],.form select{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
 .form .two{display:flex;gap:.8em}.form .two label{flex:1}
-.check{display:flex!important;align-items:center;gap:.5em}
+.check{display:flex!important;align-items:center;gap:.5em}.check[hidden]{display:none!important}
 .testbox{background:#fef3c7;border-radius:10px;padding:.7em;margin-top:.9em;display:flex;flex-wrap:wrap;gap:.5em;align-items:center}
+.bginfo{display:flex;align-items:center;gap:.7em;margin-top:.5em;font-size:.85em;font-weight:700}
+.bginfo img,.bginfo video{width:96px;height:54px;object-fit:cover;border-radius:8px;border:2px solid #fbbf24;background:#1e1b4b}
 .testbox button,.form .bgbtn{padding:.45em .9em;border-radius:9px;color:#fff;font-weight:700}
 </style>
 </head>
@@ -348,12 +405,13 @@ body:has(#settings.show) .mascot{visibility:hidden}
     <div class="theme" id="theme"></div>
     <div class="top-actions">
       <button class="btn-top g-blue" onclick="bgOnly(true)" title="Show only the background and the mascots (click anywhere or Esc to return)">🖼 Background</button>
-      <button class="btn-top g-navy" onclick="location.href='/export'">⬇ Export Excel</button>
+      <button class="btn-top g-navy" onclick="location.href='/export'">⬇ Export Result</button>
       <button class="btn-top g-navy" onclick="fullscreen()">⛶ Fullscreen</button>
       <button class="btn-top g-violet" onclick="openSettings()">⚙ Settings</button>
     </div>
   </header>
 
+  <div id="qrPair" onclick="closeZoom()"><div class="row" id="qrPairRow"></div><div class="rule">Click here or press Esc to close</div></div>
   <main class="main-grid">
     <section class="col">
       <div class="card" id="regCard">
@@ -383,11 +441,11 @@ body:has(#settings.show) .mascot{visibility:hidden}
           <div class="credit"><span>V{VER}</span><span>by ZonNguyen</span></div>
         </div>
       </div>
-      <div class="card" style="flex:1">
-        <div class="card-head h-blue"><div class="t">🎁 Prizes</div></div>
+      <div class="card" id="prizeCard" style="flex:1">
+        <div class="card-head h-blue"><div class="t">🎁 Prizes</div><div class="games" id="games" title="Each game has its own staff list, prizes and winners"></div><button class="btn-top g-green" style="padding:4px 12px;z-index:1" onclick="$('impFile').dataset.mode='prize';$('impFile').click()" title="Add prizes from an Excel file (.xlsx)">⬆ Import prizes</button></div>
         <form id="prizeForm">
           <label>Prize<input name="name" required maxlength="60" placeholder="First Prize"></label>
-          <label>Value<input name="value" maxlength="60" placeholder="iPhone 16"></label>
+          <label>Value<input name="value" maxlength="60" placeholder="iPhone 18"></label>
           <label style="flex:.45">Qty<input name="qty" type="number" min="1" value="1" required></label>
           <label style="flex:.45" title="Spin again automatically before stopping">Spins<select name="spins"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
           <label style="flex:.5" title="Slow, tense finish with drumroll and dimmed screen">Suspense<input type="checkbox" name="suspense" style="width:auto;margin-top:7px"></label>
@@ -406,6 +464,7 @@ body:has(#settings.show) .mascot{visibility:hidden}
           <div class="leds" id="leds"></div><div class="chase" id="chase"></div>
           <div class="bezel"><svg id="wheel" viewBox="-100 -100 200 200"></svg></div>
           <div class="hub"><div class="hub-in"><svg class="hub-logo" viewBox="0 0 841.89 284.778" aria-label="ASW"><defs><clipPath id="aswc0"><path clip-rule="nonzero" d="M 490 1 L 841.507812 1 L 841.507812 273 L 490 273 Z M 490 1 "/></clipPath><clipPath id="aswc1"><path clip-rule="nonzero" d="M 0.273438 2 L 264 2 L 264 275 L 0.273438 275 Z M 0.273438 2 "/></clipPath></defs><g clip-path="url(#aswc0)"><path fill-rule="nonzero" fill="rgb(0%, 53.334045%, 70.196533%)" fill-opacity="1" d="M 839.863281 17.039062 L 779.136719 259.1875 C 776.460938 270.269531 770.347656 272.558594 759.65625 272.558594 L 714.96875 272.558594 C 703.894531 272.558594 697.398438 269.886719 695.109375 259.953125 L 674.484375 170.960938 C 669.515625 146.898438 667.605469 123.980469 667.226562 102.210938 L 664.167969 102.210938 C 663.40625 123.980469 661.113281 146.132812 655.765625 170.960938 L 635.523438 259.1875 C 632.46875 270.269531 626.359375 272.558594 615.660156 272.558594 L 571.738281 272.558594 C 560.664062 272.558594 554.167969 270.269531 551.878906 259.953125 L 491.53125 17.039062 C 488.855469 6.339844 490.003906 1.378906 501.84375 1.378906 L 548.824219 1.378906 C 562.191406 1.378906 567.921875 3.667969 570.210938 15.507812 L 587.015625 115.578125 C 590.453125 135.441406 592.363281 172.492188 592.363281 183.183594 L 595.035156 183.183594 C 595.035156 171.726562 597.714844 136.203125 602.292969 115.578125 L 625.976562 15.507812 C 628.648438 3.285156 635.140625 1.378906 647.363281 1.378906 L 688.613281 1.378906 C 700.453125 1.378906 707.332031 3.667969 710.003906 15.507812 L 733.300781 115.578125 C 737.882812 137.347656 740.179688 171.726562 740.5625 183.183594 L 743.617188 183.183594 C 743.996094 172.492188 746.289062 136.585938 749.339844 115.578125 L 765.382812 15.507812 C 767.675781 3.667969 773.402344 1.378906 787.15625 1.378906 L 829.554688 1.378906 C 841.394531 1.378906 842.539062 6.339844 839.863281 17.039062 "/></g><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 470.550781 283.21875 L 306.847656 283.21875 C 301.761719 283.21875 297.640625 279.09375 297.640625 274.007812 L 297.640625 219.578125 C 297.640625 214.492188 301.761719 210.371094 306.847656 210.371094 L 470.550781 210.371094 C 475.636719 210.371094 479.757812 214.492188 479.757812 219.578125 L 479.757812 274.007812 C 479.757812 279.09375 475.636719 283.21875 470.550781 283.21875 "/><path fill-rule="nonzero" fill="rgb(96.862793%, 57.647705%, 11.372375%)" fill-opacity="1" d="M 389.054688 0.761719 C 425.003906 0.761719 445.40625 11.449219 456.824219 34.765625 C 460.222656 41.808594 458.277344 45.453125 450.992188 48.367188 L 426.703125 58.8125 C 420.144531 61.730469 417.472656 60.753906 413.585938 53.710938 C 408.972656 44.480469 400.230469 41.082031 389.054688 41.082031 C 372.542969 41.082031 365.984375 45.210938 365.984375 53.710938 C 365.984375 64.15625 380.3125 66.34375 397.800781 68.527344 C 425.976562 72.414062 462.410156 79.21875 462.410156 125.121094 C 462.410156 160.828125 430.105469 180.5 387.113281 180.5 C 350.921875 180.5 325.660156 168.113281 316.429688 142.851562 C 313.757812 135.566406 315.945312 132.164062 322.988281 129.492188 L 345.824219 121.238281 C 353.109375 118.808594 356.507812 119.535156 360.152344 126.582031 C 364.523438 135.078125 373.996094 139.453125 387.597656 139.453125 C 403.871094 139.453125 413.585938 136.050781 413.585938 125.605469 C 413.585938 116.136719 401.199219 113.464844 385.167969 111.277344 C 356.75 107.390625 316.917969 102.289062 316.917969 55.171875 C 316.917969 23.105469 342.664062 0.761719 389.054688 0.761719 "/><g clip-path="url(#aswc1)"><path fill-rule="nonzero" fill="rgb(0%, 68.62793%, 67.843628%)" fill-opacity="1" d="M 132.09375 72.496094 L 128.273438 72.496094 C 128.273438 72.496094 128.65625 100 121.011719 125.585938 L 106.882812 170.65625 L 154.625 170.65625 L 140.496094 125.96875 C 132.851562 100 132.09375 72.496094 132.09375 72.496094 M 250.496094 274.164062 L 209.246094 274.164062 C 189.386719 274.164062 183.652344 269.964844 180.601562 258.125 L 171.8125 230.625 L 89.3125 230.625 L 80.527344 258.125 C 76.707031 269.964844 71.742188 274.164062 52.644531 274.164062 L 12.542969 274.164062 C 0.703125 274.164062 -1.589844 268.816406 2.230469 258.507812 L 90.078125 16.351562 C 93.898438 5.277344 98.863281 2.984375 109.9375 2.984375 L 153.480469 2.984375 C 164.558594 2.984375 169.519531 5.660156 173.34375 15.585938 L 261.570312 258.507812 C 265.390625 268.816406 261.953125 274.164062 250.496094 274.164062 "/></g></svg><div class="hub-stars">★★★★★</div><img id="hubImg" class="hub-img" alt="" hidden></div></div>
+          <div id="cd10" hidden></div>
           <div class="again" id="again">🔁 One more spin!</div>
         </div>
         <div class="pedestal"><div class="neck"></div><div class="disc"></div></div>
@@ -421,8 +480,12 @@ body:has(#settings.show) .mascot{visibility:hidden}
 
     <section class="col">
       <div class="card" style="flex:1">
-        <div class="card-head h-blue"><div class="t">👥 Registered Staff</div><span class="total-pill">Remaining: <b id="count">0</b></span></div>
+        <div class="card-head h-blue"><div class="t">👥 Registered Staff</div><button class="btn-top g-green imp" id="ieBtn" aria-haspopup="true" aria-expanded="false" onclick="ieMenu($('ieMenu').hidden)" title="Import staff from Excel, or export the registered list">Import/Export ▾</button><input type="file" id="impFile" accept=".xlsx" hidden onchange="pickImport(this)"><span class="total-pill">Remaining: <b id="count">0</b></span></div>
         <div class="list-wrap">
+          <div class="iemenu" id="ieMenu" hidden>
+            <button onclick="ieMenu(false);$('impFile').dataset.mode='staff';$('impFile').click()">⬆ Import from Excel<small>Add people (and prizes, if the file has them)</small></button>
+            <button id="ieExport" onclick="ieMenu(false);location.href='/people/export'">⬇ Export staff list<small id="ieCount"></small></button>
+          </div>
           <div class="welcome" id="welcome"></div>
           <div class="list" id="list"><table class="tbl"><thead><tr><th>#</th><th>Staff ID</th><th>Full Name</th><th>Time</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
         </div>
@@ -480,21 +543,41 @@ body:has(#settings.show) .mascot{visibility:hidden}
   </div>
 </div>
 
-<div class="overlay" id="qrZoom" onclick="hide('qrZoom')">
-  <div class="pop">
-    <div id="qzBody"></div>
-    <div class="rule">Click anywhere or press Esc to close</div>
-  </div>
-</div>
-
 <div class="overlay" id="more">
   <div class="pop">
     <h2>🎁 Các bạn muốn thêm giải thưởng, quay tiếp không?</h2>
     <div class="shout">Quay tiếp không? Quay tiếp! Quay tiếp! 🔁</div><div class="shout" id="leftMsg"></div>
-    <div class="btns"><button class="next" onclick="contRound()">🔁 Quay tiếp</button><button class="skip" onclick="thanks()">👋 Lần sau</button></div>
+    <div class="btns"><button class="next" onclick="contRound()">🔁 Quay tiếp</button><button class="test" id="toGame2" onclick="hide('more');stopCont();setGame(state.game+1)"></button><button class="skip" onclick="thanks()">👋 Lần sau</button></div>
   </div>
 </div>
 <div id="cont" hidden><div class="big">QUAY TIẾP!</div><div class="clock" id="contClock">15:00</div><div class="hint">Add the new prizes in the Prizes table, then press Spin</div><button class="mini" onclick="stopCont()" title="Hide">✕</button></div>
+<div class="overlay" id="importBox">
+  <div class="pop">
+    <h2 id="impTitle"></h2>
+    <div id="impStaff">
+    <div id="impInfo"></div>
+    <div class="cols">
+      <label>Sheet<select id="impSheet" onchange="impSheet()"></select></label>
+      <label>Staff ID column<select id="impId" onchange="impCheck()"></select></label>
+      <label>Full name column<select id="impName" onchange="impCheck()"></select></label>
+    </div>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Row</th><th>Staff ID</th><th>Full Name</th><th>Check</th></tr></thead><tbody id="impRows"></tbody></table></div>
+    <div class="rule" id="impNote" style="margin-top:8px"></div>
+    </div>
+    <div id="impPrize">
+      <label class="check" id="impAlsoBox"><input type="checkbox" id="impAlso" onchange="impPrizes()"> 🎁 This file also has prizes – import them too</label>
+      <div id="impPrizeBody">
+        <div class="cols" style="grid-template-columns:2fr 1fr">
+          <label>Prize table<select id="impTable" onchange="impPrizeTable()"></select></label>
+          <label>Draw order<select id="impOrder" onchange="impPrizes()"><option value="up">Last row first (top prize last)</option><option value="down">Same as the file</option></select></label>
+        </div>
+        <div class="scroll"><table class="tbl"><thead><tr><th>Game</th><th>Draw</th><th>Prize</th><th>Value</th><th>Qty</th><th>Check</th></tr></thead><tbody id="impPrizeRows"></tbody></table></div>
+        <label class="check" id="impClearBox"><input type="checkbox" id="impClear" onchange="impPrizes()"> <span id="impClearText"></span></label>
+      </div>
+    </div>
+    <div class="btns"><button class="next" id="impGo" onclick="doImport()"></button><button class="skip" onclick="hide('importBox')">Cancel</button></div>
+  </div>
+</div>
 <div class="overlay" id="thanks" onclick="hide('thanks')">
   <div class="pop thanks">
     <h2>💖 Cảm ơn mọi người! 💖</h2>
@@ -520,18 +603,19 @@ body:has(#settings.show) .mascot{visibility:hidden}
       <label>⏱ Absence countdown<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label>
       <label class="check"><input type="checkbox" id="oneDevInput"> 📱 One phone registers only one Staff ID (turn off to let someone register for a colleague whose phone broke)</label>
       <label class="check"><input type="checkbox" id="nameReqInput"> 👤 Full name is required when registering (off = Staff ID is enough)</label>
-      <label>🖼 Background<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
-      <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setBg(null)">Use default background</button>
+      <label>🖼 Background: picture or video (MP4/WebM, max 500 MB)<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
+      <div id="bgInfo" class="bginfo"></div>
       <label>Wheel avatar (JPG/PNG, 5MB)<input id="hubInput" type="file" accept="image/*"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (ASW logo)</button>
     </div>
     <div>
       <h3>🎵 Sound</h3>
-      <label class="check"><input type="checkbox" id="musicInput"> Background music</label>
-      <div class="two"><label>Music<select id="trackInput"><option value="custom">My music / video file</option><option value="youtube">YouTube link</option></select></label>
-      <label>Video (MP3/MP4/WebM, max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm"></label></div>
-      <label>YouTube link<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..."></label>
+      <label>Music or video file (max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm" onchange="$('musicBgBox').hidden = !isVideo(this.files[0])"></label>
       <div id="musicInfo" class="rule"></div>
+      <label class="check" id="musicBgBox" hidden><input type="checkbox" id="musicBg" checked> 🖼 Also show this video as the background</label>
+      <label class="check"><input type="checkbox" id="fileSoundInput"> 🔊 Play the sound of this file / video clip</label>
+      <label>YouTube link<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..." oninput="$('ytSoundInput').checked = !!ytId(this.value.trim())"></label>
+      <label class="check"><input type="checkbox" id="ytSoundInput"> 🔊 Play the sound of the YouTube link</label>
       <h3>🎁 Mascots</h3>
       <label class="check"><input type="checkbox" id="mascotInput"> Animation</label>
       <div class="three">
@@ -591,11 +675,17 @@ function drawWheel(names, ids) {
 const nextPrize = () => state.prizes.find(p => p.winners.length < p.qty);
 const chosenPrize = () => state.prizes.find(p => p.name === $('prize').value) || nextPrize();
 
+// The app quits a few seconds after the last organiser page is closed (a reload is fine).
+let tabId = Math.random().toString(36).slice(2);
+addEventListener('pagehide', () => navigator.sendBeacon('/bye?tab=' + tabId));
+addEventListener('pageshow', e => { if (e.persisted) { tabId = Math.random().toString(36).slice(2); load(true); } });
 async function load(force) {
   try {
-    const r = await fetch('/state'), text = await r.text();
+    const r = await fetch('/state?tab=' + tabId), text = await r.text();
     if (text === lastJson && !force) return;
-    lastJson = text; state = JSON.parse(text.normalize('NFC'));
+    const was = state.game; lastJson = text; state = JSON.parse(text.normalize('NFC'));
+    // The other game has its own people: no welcome banners for them, no old shuffle order.
+    if (was !== state.game) { known = null; order = null; editing = null; stopCont(); }
   } catch { return; }
   $('title').textContent = state.title; document.title = state.title;
   $('theme').textContent = state.theme || '';
@@ -606,7 +696,7 @@ async function load(force) {
   const v = $('bgVideo'), src = state.bg && state.bgVideo ? `/bg?v=${state.bg}` : '';
   if (v.getAttribute('src') !== src) { if (src) { v.src = src; v.play().catch(() => {}); } else { v.removeAttribute('src'); v.load(); } }
   const ids = new Set(state.people.map(p => p.id));
-  const fresh = known ? state.people.filter(p => !known.has(p.id)) : [];
+  const fresh = known && !bulk ? state.people.filter(p => !known.has(p.id)) : [];
   known = ids;
   if (order) order = order.filter(id => ids.has(id)).concat(state.people.map(p => p.id).filter(id => !order.includes(id)));
   // While the wheel turns, keep the winner hidden; load(true) runs once it stops.
@@ -669,13 +759,23 @@ async function delPerson(id) {
   if (!r.ok) alert(await r.text());
   load(true);
 }
+async function setGame(g) {
+  if (g === state.game || spinning) return;
+  await fetch('/game', {method: 'POST', body: new URLSearchParams({game: g})});
+  $('prize').value = ''; await load(true); status(`✔ Game ${state.game}`);
+}
+// Each prize stays on one line (latest winner); a click lists all its winners below it.
+let openWin = null;
 function renderPrizes() {
+  // Two games fit with full names; more are shortened to G1, G2, …; "+" adds an empty game.
+  const n = state.games.length;
+  $('games').innerHTML = state.games.map((g, i) => `<button class="${state.game === i + 1 ? 'on' : ''}" aria-pressed="${state.game === i + 1}" title="Game ${i + 1}: ${g.prizes.length} prizes" onclick="setGame(${i + 1})">${n > 2 ? 'G' : 'Game '}${i + 1}</button>`).join('') + (n < 9 ? `<button title="Add Game ${n + 1}" onclick="if (confirm('Add Game ${n + 1}?')) setGame(${n + 1})">+</button>` : '');
   const sel = $('prize'), cur = sel.value, next = nextPrize();
   $('prizeRows').innerHTML = state.prizes.map((p, i) => {
     const done = p.winners.length >= p.qty, isNext = next && p.name === next.name;
     const del = `<button class="mini" title="Delete" onclick="prizeAct('delete','${i}')">✕</button>`;
-    return `<tr class="${isNext ? 'nextrow' : ''}" draggable="true" data-i="${i}" title="Drag to change the draw order"><td class="grip">${del}⠿ ${isNext ? '▶' : i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td class="spins"><button class="mini" title="Fewer spins" onclick="prizeAct('spins','${i}','-1')" ${p.spins <= 1 ? 'disabled' : ''}>−</button><b>${p.spins}</b><button class="mini" title="More spins (spin again before stopping)" onclick="prizeAct('spins','${i}','1')" ${p.spins >= 5 ? 'disabled' : ''}>+</button></td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.map(w => `${esc(w.name)} (${esc(w.id)})`).join('<br>')}</td>` +
-      `</tr>`;
+    return `<tr class="${isNext ? 'nextrow' : ''}" draggable="true" data-i="${i}" title="Drag to change the draw order"><td class="grip">${del}⠿ ${isNext ? '▶' : i + 1}</td><td title="${esc(p.name)}"><b>${esc(p.name)}</b></td><td>${esc(p.value)}</td><td>${p.winners.length}/${p.qty}</td><td class="spins"><button class="mini" title="Fewer spins" onclick="prizeAct('spins','${i}','-1')" ${p.spins <= 1 ? 'disabled' : ''}>−</button><b>${p.spins}</b><button class="mini" title="More spins (spin again before stopping)" onclick="prizeAct('spins','${i}','1')" ${p.spins >= 5 ? 'disabled' : ''}>+</button></td><td><button class="mini" title="Suspense: slow, tense finish (click to toggle)" onclick="prizeAct('suspense','${i}')">${p.suspense ? '🥁' : '–'}</button></td><td class="winner-cell">${p.winners.length ? `<button class="wbtn" aria-expanded="${openWin === p.name}" title="Latest winner – click to show or hide all winners of this prize" onclick="openWin = openWin === state.prizes[${i}].name ? null : state.prizes[${i}].name; renderPrizes()"><span>${esc(p.winners.at(-1).name.split(" ").slice(-2).join(" "))}</span> ${openWin === p.name ? '▴' : '▾'}</button>` : ''}</td>` +
+      `</tr>` + (openWin === p.name && p.winners.length ? `<tr class="wins" data-i="${i}"><td colspan="7">${p.winners.map((w, n) => `<div>${n + 1}. ${esc(w.name)} (${esc(w.id)})</div>`).join('')}</td></tr>` : '');
   }).join('');
   sel.innerHTML = `<option value="">▶ Next in order${next ? ': ' + esc(next.name) + (next.value ? ' – ' + esc(next.value) : '') : ' (all drawn)'}</option>` +
     state.prizes.filter(p => p.winners.length < p.qty).map(p => `<option value="${esc(p.name)}">${esc(p.name)}${p.value ? ' – ' + esc(p.value) : ''}</option>`).join('');
@@ -753,41 +853,71 @@ function turnTo(index, extraTurns, secs, ease = 'cubic-bezier(.35,.08,.08,1)') {
   $('wheel').style.transition = `transform ${secs}s ${ease}`;
   $('wheel').style.transform = `rotate(${angle}deg)`;
 }
+// For a prize with 2+ spins: picks up gently from a crawl, then slows down for a long time.
+const AGAIN = 'cubic-bezier(.3,.02,.1,1)';
+// 10 … 1 over the hub, 0 exactly when the wheel stops (`end`), then a silent second before the winner is shown.
+let drawn = ''; // Staff ID just drawn: the mascots must not name it before the wheel stops
+async function countdown(end) {
+  const c = $('cd10');
+  try {
+    for (let n = 10; n >= 0; n--) {
+      await wait(end - n * 1000 - performance.now());
+      c.innerHTML = `<b>${n}</b>`; c.hidden = false;
+      c.classList.toggle('last', n <= 3); c.classList.toggle('zero', !n);
+      if (n && cheerOn) { const t = ctx().currentTime; tone(n > 3 ? 95 : 130, t, 0.35, 0.9, 'sine'); tone(n > 3 ? 520 : 780, t, 0.09, 0.25, 'triangle'); }
+    }
+    await wait(1000);
+  } finally { c.hidden = true; c.className = ''; }
+}
 async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
   // A prank on screen: put every name back first, then shuffle, then spin.
   if (prankJob) { spinning = true; await prankJob.cancel(); shuffle(); spinning = false; }
-  hide('qrZoom'); stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
+  closeZoom(); stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
   // The mascot show must never block the draw: give up on it after 12 s or on any error.
   try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
   requestAnimationFrame(follow); $('chase').classList.add('on'); requestAnimationFrame(chase); status('Spinning…');
   const body = new URLSearchParams({prize: p.name});
   const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
   if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); playMusic(); return status(text); }
-  const [prize, id, name] = text.split('\t');
+  const [prize, id, name] = text.split('\t'); drawn = id;
   pranking = false; wheelFromList(); turning = true;
   const at = Math.max(0, sliceIds.indexOf(id));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
+  // Tenser towards the top prize (the last in the list): 0 = normal, 1 = second to last with 2+ spins, 2 = top.
+  const more = p.spins > 1, left = state.prizes.length - 1 - state.prizes.findIndex(x => x.name === prize);
+  const heat = left === 0 ? 2 : more && left === 1 ? 1 : 0; // the top prize counts down even with 1 spin
   for (let k = 1; k < p.spins; k++) {
-    // Take off again while it is still crawling, so it never fully stops.
-    turnTo(Math.floor(Math.random() * slices.length), 7, 6, k > 1 ? 'cubic-bezier(.3,.25,.08,1)' : undefined);
-    await wait(4300);
+    // Take off again while it is still crawling, so it never fully stops. A 10 s spin is cut when the
+    // names creep past the pointer; bigger prizes and the last fake stop come closer to standing still.
+    const cut = 9200 + 100 * heat + (k > 1 && k === p.spins - 1 ? 100 : 0);
+    turnTo(Math.floor(Math.random() * slices.length), 9, 10, AGAIN);
+    if (heat) setTimeout(() => drumroll(4), cut - 4000); // swells up to the fake stop
+    if (heat > 1 && k === p.spins - 1) document.body.classList.add('suspense');
+    await wait(cut);
     $('again').classList.add('show'); setTimeout(() => $('again').classList.remove('show'), 900);
   }
-  if (p.suspense) {
+  if (p.suspense || heat > 1) {
     // Long, crawling finish with a drumroll and the screen dimmed around the wheel.
     document.body.classList.add('suspense');
-    // 16 s: quick take-off, then a long smooth crawl so the last names creep past the pointer.
-    turnTo(at, 14, 16, 'cubic-bezier(.12,.6,0,1)');
-    setTimeout(() => drumroll(11), 5000); // roll from 5 s, loudest as the wheel stops at 16 s
-    await wait(16200);
+    // 16 s (18 and 20 s for the two top prizes): then a long smooth crawl so the last names creep past the pointer.
+    const secs = 16 + 2 * heat;
+    turnTo(at, 14, secs, more ? 'cubic-bezier(.12,.03,0,1)' : 'cubic-bezier(.12,.6,0,1)');
+    setTimeout(() => drumroll(11), (secs - 11) * 1000); // loudest as the wheel stops
+    if (heat > 1) await countdown(performance.now() + secs * 1000); else await wait(secs * 1000 + 200);
     document.body.classList.remove('suspense');
+  } else if (more) {
+    const secs = 10 + 3 * heat;
+    turnTo(at, 11 + 2 * heat, secs, AGAIN);
+    if (heat) setTimeout(() => drumroll(6), (secs - 6) * 1000);
+    await wait(secs * 1000 + 200);
   } else {
     turnTo(at, 11, 8);
     await wait(8200);
   }
+  fetch('/shown', {method: 'POST'}); // phones may show the winner now
   turning = false; spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); await load(true); showNow();
   const wr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
   if (wr) { wr.classList.add('flash'); $('list').scrollTop = wr.offsetTop - $('list').clientHeight / 2; }
@@ -819,7 +949,7 @@ const DEFAULT_WIN = ['Chúc mừng {name}! 🎉', '{name} nhớ chia Phương An
 const winPhrases = () => state.winPhrases ? state.winPhrases.split('|') : DEFAULT_WIN;
 // A winner phrase filled in with a winner of this round (the given one, or a random one).
 function winLine(w) {
-  if (!w) { const all = state.prizes.flatMap(p => p.winners.map(x => ({name: x.name, prize: p.name}))); if (!all.length) return null; w = pick1(all); }
+  if (!w) { const all = state.prizes.flatMap(p => p.winners.filter(x => !spinning || x.id !== drawn).map(x => ({name: x.name, prize: p.name}))); if (!all.length) return null; w = pick1(all); }
   return pick1(winPhrases()).replaceAll('{name}', w.name).replaceAll('{prize}', w.prize);
 }
 const contPhrases = () => state.contPhrases ? state.contPhrases.split('|') : DEFAULT_CONT;
@@ -838,6 +968,7 @@ async function contRound() {
 function askMore() {
   const left = state.people.filter(p => !p.prizes.length && !p.past.length).length;
   $('leftMsg').textContent = left ? `Còn ${left} bạn chưa có giải – thêm giải cho mọi người nào! 🎁` : '';
+  $('toGame2').hidden = state.game >= state.games.length; $('toGame2').textContent = `▶ Game ${state.game + 1}`;
   show('more'); document.body.classList.add('asking'); $('cont').hidden = false;
   MS.forEach((m, i) => setTimeout(() => say(m, contPhrases()[i % contPhrases().length], 3500, true), i * 700));
 }
@@ -888,11 +1019,32 @@ function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
 }
 
+function ieMenu(on) {
+  const n = state.people.length;
+  $('ieExport').disabled = !n;
+  $('ieCount').textContent = n ? `Game ${state.game}: ${n} registered` : `Game ${state.game}: nobody registered yet`;
+  $('ieMenu').hidden = !on; $('ieBtn').setAttribute('aria-expanded', on);
+}
+addEventListener('click', e => { if (!e.target.closest('#ieMenu,#ieBtn')) ieMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') ieMenu(false); });
+function showBgInfo() {
+  const src = `/bg?v=${state.bg}`;
+  $('bgInfo').innerHTML = !state.bg ? 'Now showing: the default background' :
+    (state.bgVideo ? `<video src="${src}" muted preload="metadata"></video>` : `<img src="${src}" alt="">`) +
+    `<span>Now showing: your ${state.bgVideo ? 'video' : 'picture'}</span><button type="button" class="danger bgbtn" onclick="removeBg()">🗑 Remove background</button>`;
+}
+// Stays in Settings, so a new one can be chosen right away. Only the app's copy is deleted.
+async function removeBg() {
+  await fetch('/background', {method: 'POST', body: ''}); $('bgInput').value = ''; await load(true); showBgInfo();
+}
 function openSettings() {
+  for (const id of ['bgInput', 'hubInput', 'musicFile']) $(id).value = ''; // nothing left over from a cancelled or refused choice
   $('titleInput').value = state.title; $('themeInput').value = state.theme || ''; $('absentInput').value = state.absentSecs || 0; $('contMinsInput').value = state.contMins; $('contPhrasesInput').value = contPhrases().join('\n'); $('winPhrasesInput').value = winPhrases().join('\n'); $('ssidInput').value = state.ssid; $('passInput').value = state.pass;
   $('winnerSpinInput').checked = state.winnerSpin;
-  $('ytInput').value = state.yt || ''; $('musicInput').checked = musicOn; $('trackInput').value = track;
-  $('musicInfo').innerHTML = state.music ? 'My music: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my music</button>' : 'My music: none uploaded';
+  $('ytInput').value = state.yt || ''; $('fileSoundInput').checked = fileSound; $('ytSoundInput').checked = ytSound;
+  showBgInfo();
+  $('musicBgBox').hidden = !isVideo($('musicFile').files[0]);
+  $('musicInfo').innerHTML = state.music ? 'My file: uploaded ✔ <button type="button" class="skip bgbtn" onclick="setMusicFile(null)">Remove my file</button>' + (state.musicVideo ? ' <button type="button" class="skip bgbtn" onclick="musicToBg()">🖼 Show its video as background</button>' : '') : 'My file: none uploaded';
   $('mascotInput').checked = state.mascot;
   $('nameReqInput').checked = state.askName; $('oneDevInput').checked = state.oneDevice;
   charsOf().forEach((c, i) => $('char' + i).value = c);
@@ -902,14 +1054,14 @@ function openSettings() {
 }
 $('settingsForm').onsubmit = async e => {
   e.preventDefault();
-  if ($('musicFile').files[0]) { await setMusicFile($('musicFile').files[0]); $('trackInput').value = 'custom'; }
-  if ($('ytInput').value.trim() && $('ytInput').value.trim() !== (state.yt || '')) $('trackInput').value = 'youtube';
-  setMusic($('musicInput').checked, $('trackInput').value);
+  const mf = $('musicFile').files[0], alsoBg = isVideo(mf) && $('musicBg').checked && !$('bgInput').files[0] && await canShow(mf);
+  if (mf) { await setMusicFile(mf); if (alsoBg) await fetch('/music-to-bg', {method: 'POST'}); }
   await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_name: $('nameReqInput').checked ? 'on' : '', one_device: $('oneDevInput').checked ? '' : 'off', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, yt: $('ytInput').value.trim(), cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), cont_phrases: $('contPhrasesInput').value.trim(), win_phrases: $('winPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
-  hide('settings'); load(true);
+  hide('settings'); await load(true);
+  setSound($('fileSoundInput').checked, $('ytSoundInput').checked);
 };
 
 async function setHub(file) {
@@ -917,8 +1069,24 @@ async function setHub(file) {
   await fetch('/hub-upload', {method: 'POST', body: file || ''});
   $('hubInput').value = ''; hide('settings'); load(true);
 }
+const isVideo = f => !!f && f.type.startsWith('video/');
+const NO_VIDEO = 'This browser cannot show the picture of this video. It is probably H.265/HEVC (common for iPhone clips). Convert it to MP4 H.264 and try again.';
+// Ask the browser itself before uploading: an unsupported video would only give an empty background.
+function canShow(file) {
+  return new Promise(done => {
+    const v = document.createElement('video'), end = ok => { clearTimeout(t); URL.revokeObjectURL(v.src); if (!ok) alert(NO_VIDEO); done(ok); };
+    const t = setTimeout(() => end(true), 8000); // slow disk: let it try
+    v.muted = true; v.preload = 'auto'; v.onloadeddata = () => end(v.videoWidth > 0); v.onerror = () => end(false);
+    v.src = URL.createObjectURL(file);
+  });
+}
+async function musicToBg() {
+  await fetch('/music-to-bg', {method: 'POST'}); hide('settings'); load(true);
+}
+$('bgVideo').onerror = () => { if ($('bgVideo').getAttribute('src')) { document.body.classList.remove('vid'); status('⚠ ' + NO_VIDEO); } };
 async function setBg(file) {
   if (file && file.size > 500 * 1024 * 1024) return alert('File is larger than 500 MB.');
+  if (isVideo(file) && !await canShow(file)) return;
   await fetch('/background', {method: 'POST', body: file || ''});
   $('bgInput').value = ''; hide('settings'); load(true);
 }
@@ -997,6 +1165,224 @@ async function undoReset() {
   if (!confirm('Bring back the staff list from before the last "Reset list"?\nPeople who registered since are kept.')) return;
   await fetch('/people/undo', {method: 'POST'}); load(true);
 }
+// Import a staff list from Excel. An .xlsx file is a zip of XML files: it is read here in the browser,
+// shown for checking, and only the confirmed rows are sent to the server.
+let imp = null, bulk = false; // imp = {rows, start}: rows of the sheet, start = first row after the header
+async function unzip(file) {
+  const buf = await file.arrayBuffer(), v = new DataView(buf), td = new TextDecoder(), out = {};
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('This is not an .xlsx file. In Excel choose File → Save As → Excel Workbook (.xlsx).');
+  for (let i = 0, p = v.getUint32(e + 16, true); i < v.getUint16(e + 10, true); i++) {
+    const n = v.getUint16(p + 28, true), name = td.decode(new Uint8Array(buf, p + 46, n));
+    out[name.replace(/^\//, '')] = {method: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), at: v.getUint32(p + 42, true)};
+    p += 46 + n + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return async name => {
+    const f = out[name]; if (!f) return null;
+    const from = f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true);
+    const raw = new Blob([new Uint8Array(buf, from, f.size)]);
+    const text = await new Response(f.method ? raw.stream().pipeThrough(new DecompressionStream('deflate-raw')) : raw).text();
+    return new DOMParser().parseFromString(text, 'application/xml');
+  };
+}
+const tags = (el, name) => el ? [...el.getElementsByTagNameNS('*', name)] : [];
+// Every sheet as rows of text cells.
+async function readXlsx(file) {
+  const get = await unzip(file), wb = await get('xl/workbook.xml');
+  if (!wb) throw new Error('This file has no Excel sheet in it.');
+  // Text of a string item, without phonetic hints.
+  const textOf = el => tags(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+  const shared = tags(await get('xl/sharedStrings.xml'), 'si').map(textOf);
+  // A number shown with a format such as 000 or "ASWVN"000 keeps its leading zeros.
+  const styles = await get('xl/styles.xml'), fmts = {};
+  tags(styles, 'numFmt').forEach(f => fmts[f.getAttribute('numFmtId')] = f.getAttribute('formatCode'));
+  const xfs = tags(tags(styles, 'cellXfs')[0], 'xf').map(x => /^(?:"([^"]*)")?(0{2,})$/.exec(fmts[x.getAttribute('numFmtId')] || ''));
+  const rels = Object.fromEntries(tags(await get('xl/_rels/workbook.xml.rels'), 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]));
+  const sheets = [];
+  for (const s of tags(wb, 'sheet')) {
+    const id = [...s.attributes].find(a => a.localName === 'id' && a.prefix)?.value, to = rels[id] || '';
+    const doc = await get(to.startsWith('/') ? to.slice(1) : 'xl/' + to);
+    if (!doc) continue;
+    sheets.push({name: s.getAttribute('name'), rows: tags(doc, 'row').map((r, i) => {
+      const cells = [];
+      tags(r, 'c').forEach((c, k) => {
+        const ref = /^[A-Z]+/.exec(c.getAttribute('r') || ''), col = ref ? [...ref[0]].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : k;
+        const t = c.getAttribute('t'), val = tags(c, 'v')[0]?.textContent ?? '';
+        let x = t === 's' ? shared[+val] ?? '' : t === 'inlineStr' ? textOf(c) : val;
+        const f = !t || t === 'n' ? xfs[+c.getAttribute('s')] : null;
+        if (f && /^\d+$/.test(x)) x = (f[1] || '') + x.padStart(f[2].length, '0');
+        cells[col] = x.normalize('NFC').replace(/\s+/g, ' ').trim();
+      });
+      return {n: +r.getAttribute('r') || i + 1, cells: Array.from(cells, x => x || '')};
+    }).filter(r => r.cells.some(Boolean))});
+  }
+  return sheets;
+}
+const ID_HEAD = /staff\s*(id|no|code)|employee\s*(id|no|code)|emp\.?\s*(id|no|code)|mã\s*(số\s*)?(nv|nhân viên)|msnv|manv|^(id|mã|mã số)$/i;
+const NAME_HEAD = /họ\s*(và|&|,)?\s*tên|full\s*name|tên\s*nhân\s*viên|^(name|tên|họ tên)$|name/i;
+const idDigits = s => s.toUpperCase().replace(/\s/g, '').replace(/^ASWVN/, '');
+const goodId = s => /^\d{3,10}$/.test(idDigits(s));
+// Header row and columns; without a header, the column with the most ID-like values.
+function guess(rows) {
+  const width = Math.max(0, ...rows.map(r => r.cells.length)), cols = [...Array(width).keys()];
+  for (let i = 0; i < Math.min(20, rows.length); i++) {
+    const id = rows[i].cells.findIndex(c => c && ID_HEAD.test(c));
+    if (id >= 0) return {head: true, start: i + 1, id, name: rows[i].cells.findIndex((c, k) => k !== id && c && NAME_HEAD.test(c)), width, found: true};
+  }
+  const best = f => cols.map(k => [rows.filter(r => f(r.cells[k] || '')).length, k]).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0] || [0, 0];
+  const pre = best(c => /^ASWVN\s*\d/i.test(c)), any = pre[0] ? pre : best(goodId);
+  const nm = best(c => /\p{L}+\s+\p{L}+/u.test(c));
+  return {start: 0, id: any[1], name: nm[0] && nm[1] !== any[1] ? nm[1] : -1, width, found: any[0] > 0};
+}
+// Prize tables: any row holding both a prize and a quantity heading starts one; it ends at the total row or the next table.
+const PRIZE_HEAD = /^(tên\s*)?giải(\s*thưởng)?$|^(prize|award)s?(\s*name)?$|^hạng(\s*giải)?$|^cơ\s*cấu(\s*giải.*)?$/i;
+const QTY_HEAD = /^(số\s*lượng|sl$|số\s*giải|qty|quantity)/i;
+const VALUE_HEAD = /mệnh\s*giá|trị\s*giá|giá\s*trị|phần\s*(thưởng|quà)|^quà|^value|^gift/i;
+// Bare ranks ("Nhất") are shown as "Giải Nhất", whatever the heading is called.
+const RANK = /^(đặ[ct]\s*biệt|nhất|nhì|ba|tư|khuyến\s*khích|an\s*ủi)$/i;
+const digits = s => +String(s).replace(/\D/g, '') || 0;
+function prizeTables(sheets) {
+  const out = [];
+  for (const s of sheets) {
+    let t = null, title = '';
+    for (const r of s.rows) {
+      const col = re => r.cells.findIndex(c => c && re.test(c)), a = col(PRIZE_HEAD), q = col(QTY_HEAD);
+      if (a >= 0 && q >= 0) {
+        t = {sheet: s.name, title, at: r.n, rows: [], bare: /^giải$/i.test(r.cells[a]), a, q, v: col(VALUE_HEAD)};
+        out.push(t); continue;
+      }
+      const name = t ? r.cells[t.a] || '' : '';
+      if (t && /^(tổng|total|cộng)/i.test(name)) { t = null; title = ''; continue; }
+      if (t && (name || r.cells[t.q])) {
+        const v = r.cells[t.v] || '', qty = r.cells[t.q] || '';
+        t.rows.push({
+          n: r.n,
+          name: (RANK.test(name) || t.bare && name && !/^(giải|prize)/i.test(name) ? 'Giải ' + name : name).slice(0, 80),
+          value: /^\d{4,}$/.test(v) ? (+v).toLocaleString('vi-VN') : v.slice(0, 80),
+          qty: /^\d+(\D|$)/.test(qty) ? parseInt(qty) : 0,
+        });
+      } else if (!t) title = r.cells.find(Boolean) || title;
+    }
+  }
+  return out.filter(t => t.rows.length);
+}
+// Tables being imported, each with its game: all of them, or one into the selected game.
+const impTables = () => $('impTable').value === 'all' ? imp.tables : [{...imp.tables[+$('impTable').value], game: state.game}];
+// "Game 3" in the sheet name or title decides the game; if any is missing or repeated, the order in the file does.
+function assignGames(tables) {
+  const nums = tables.map(t => +(/game\s*(\d+)/i.exec(t.sheet + ' ' + t.title) || [])[1] || 0);
+  const ok = nums.every((n, i) => n >= 1 && n <= 9 && nums.indexOf(n) === i);
+  tables.forEach((t, i) => t.game = ok ? nums[i] : i + 1);
+  return tables.filter(t => t.game <= 9);
+}
+const gameInfo = g => state.games[g - 1] || {prizes: [], drawn: 0};
+function impPrizeTable() {
+  const rows = impTables()[0].rows, first = rows[0], last = rows.at(-1);
+  // Lists usually start with the top prize, but it should be drawn last.
+  $('impOrder').value = digits(first.value) > digits(last.value) || /đặ[ct]\s*biệt|nhất|special|grand|first/i.test(first.name) ? 'up' : 'down';
+  // Deleting a prize deletes its winners, so clearing is offered only for games with nothing drawn yet.
+  imp.clear = impTables().map(t => t.game).filter(g => gameInfo(g).prizes.length && !gameInfo(g).drawn);
+  $('impClear').checked = false; $('impClearBox').hidden = !imp.clear.length;
+  $('impClearText').textContent = 'First remove the prizes already in ' + imp.clear.map(g => `Game ${g} (${gameInfo(g).prizes.join(', ')})`).join('; ');
+  impPrizes();
+}
+function impPrizes() {
+  const on = imp.tables.length && (imp.mode === 'prize' || $('impAlso').checked);
+  imp.prizes = [];
+  if (imp.tables.length) $('impPrizeRows').innerHTML = impTables().map(t => {
+    const have = $('impClear').checked && imp.clear.includes(t.game) ? [] : gameInfo(t.game).prizes, seen = new Set();
+    const rows = t.rows.map(r => {
+      const why = !r.name ? 'No prize name' : !r.qty ? 'No quantity' : seen.has(r.name) ? 'Same prize twice' : have.includes(r.name) ? `Already in Game ${t.game}` : '';
+      if (!why) seen.add(r.name);
+      return {...r, why, game: t.game};
+    });
+    if ($('impOrder').value === 'up') rows.reverse();
+    if (on) imp.prizes.push(...rows.filter(r => !r.why));
+    let k = 0;
+    return rows.map(r => `<tr class="${r.why ? 'bad' : ''}"><td>Game ${r.game}</td><td>${r.why ? '' : ++k}</td><td>${esc(r.name)}</td><td>${esc(r.value)}</td><td>${r.qty || ''}</td><td>${r.why ? '⚠ ' + esc(r.why) : '✔'}</td></tr>`).join('');
+  }).join('');
+  $('impPrizeBody').hidden = !on;
+  impButton();
+}
+function impButton() {
+  const n = imp.ok.length, p = imp.prizes, parts = [];
+  if (imp.mode === 'staff' && (n || !p.length)) parts.push(`${n} people`);
+  if (p.length || imp.mode === 'prize') parts.push(`${p.length} prizes (${p.reduce((a, r) => a + r.qty, 0)} draws)`);
+  $('impGo').textContent = 'Import ' + parts.join(' + '); $('impGo').disabled = !n && !p.length;
+}
+async function importPrizes() {
+  const send = (url, d) => fetch(url, {method: 'POST', body: nfc(d)});
+  if ($('impClear').checked) for (const g of imp.clear) for (const name of gameInfo(g).prizes) await send('/prize/delete', {name, game: g});
+  for (const p of imp.prizes) await send('/prize', {name: p.name, value: p.value, qty: p.qty, spins: 1, game: p.game});
+  await load(true);
+  const miss = imp.prizes.filter(p => !gameInfo(p.game).prizes.includes(p.name));
+  if (miss.length) throw new Error('These prizes were not added: ' + miss.map(p => p.name).join(', '));
+}
+async function pickImport(input) {
+  const file = input.files[0]; input.value = '';
+  if (!file) return;
+  try {
+    const sheets = (await readXlsx(file)).filter(s => s.rows.length);
+    if (!sheets.length) throw new Error('The Excel file is empty.');
+    const tables = assignGames(prizeTables(sheets)), mode = input.dataset?.mode === 'prize' ? 'prize' : 'staff';
+    if (mode === 'prize' && !tables.length) throw new Error('No prize table found. It needs a heading row with "Giải" (Prize) and "Số lượng" (Qty); "Mệnh giá" (Value) is optional.');
+    imp = {file: file.name, sheets, tables, mode, ok: [], prizes: []};
+    $('impTitle').textContent = mode === 'prize' ? '⬆ Import prizes from Excel' : `⬆ Import staff into Game ${state.game}`;
+    $('impStaff').hidden = $('impAlsoBox').hidden = mode === 'prize'; $('impPrize').hidden = !tables.length;
+    $('impAlso').checked = true;
+    $('impTable').innerHTML = (tables.length > 1 ? `<option value="all">All ${tables.length} tables – each into its own game</option>` : '') + tables.map((t, i) => `<option value="${i}">Only ${esc(t.sheet)} – row ${t.at}${t.title ? ': ' + esc(t.title.slice(0, 60)) : ''} (${t.rows.length} prizes, ${t.rows.reduce((a, r) => a + r.qty, 0)} draws) → Game ${state.game}</option>`).join('');
+    if (tables.length) impPrizeTable();
+    if (mode === 'prize') return show('importBox');
+    // Start on the sheet with a Staff ID heading, else the first one that holds IDs and no prizes.
+    const at = Math.max(0, [s => guess(s.rows).head, s => !tables.some(t => t.sheet === s.name) && guess(s.rows).found].map(f => sheets.findIndex(f)).find(i => i >= 0) ?? 0);
+    $('impSheet').innerHTML = sheets.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('');
+    $('impSheet').value = at; impSheet(); show('importBox');
+  } catch (e) { alert('Cannot read this file.\n' + e.message); }
+}
+function impSheet() {
+  const {rows} = imp.sheets[+$('impSheet').value], g = guess(rows); imp.rows = rows; imp.start = g.start;
+  const head = g.start ? rows[g.start - 1].cells : [];
+  const opts = [...Array(g.width).keys()].map(k => `<option value="${k}">${esc(colName(k))}${head[k] ? ' – ' + esc(head[k]) : ''}</option>`).join('');
+  $('impId').innerHTML = opts; $('impName').innerHTML = '<option value="-1">(no name)</option>' + opts;
+  $('impId').value = g.id; $('impName').value = g.name; impCheck();
+}
+const colName = k => (k >= 26 ? String.fromCharCode(64 + Math.floor(k / 26)) : '') + String.fromCharCode(65 + k % 26);
+function impCheck() {
+  const ci = +$('impId').value, cn = +$('impName').value, have = new Set(state.people.map(p => p.id)), seen = new Map();
+  const rows = imp.rows.slice(imp.start).map(r => {
+    const raw = r.cells[ci] || '', name = (cn >= 0 && r.cells[cn] || '').slice(0, 80), id = 'ASWVN' + idDigits(raw);
+    let why = '';
+    if (!raw) why = 'No Staff ID';
+    else if (/^\d{1,2}$/.test(idDigits(raw))) why = 'ID too short – did Excel drop the leading 0?';
+    else if (!goodId(raw)) why = 'Not a Staff ID (3–10 digits)';
+    else if (seen.has(id)) why = `Same ID as row ${seen.get(id)}`;
+    else if (have.has(id)) why = 'Already in the list';
+    if (!why) seen.set(id, r.n);
+    return {n: r.n, id: raw && goodId(raw) ? id : raw, name, why};
+  });
+  imp.ok = rows.filter(r => !r.why); const bad = rows.filter(r => r.why);
+  $('impInfo').innerHTML = `📄 <b>${esc(imp.file)}</b> · <b class="good">✔ ${imp.ok.length} ready</b>${bad.length ? ` · <b class="bad">⚠ ${bad.length} will be skipped</b>` : ''}`;
+  $('impNote').textContent = state.people.length ? `The list already has ${state.people.length} people${state.tests ? `, ${state.tests} of them test staff (remove them in Settings)` : ''}. New people are added to it.` : '';
+  $('impRows').innerHTML = [...bad, ...imp.ok].map(r => `<tr class="${r.why ? 'bad' : ''}"><td>${r.n}</td><td>${esc(r.id)}</td><td>${esc(r.name) || (r.why ? '' : '<i>ID will be shown</i>')}</td><td>${r.why ? '⚠ ' + esc(r.why) : '✔'}</td></tr>`).join('');
+  impButton();
+}
+async function doImport() {
+  $('impGo').disabled = true; bulk = true; // no welcome banner per imported person
+  try {
+    let added = 0;
+    if (imp.ok.length) {
+      const r = await fetch('/people/import', {method: 'POST', body: imp.ok.map(p => p.id + '\t' + p.name).join('\n')});
+      if (!r.ok) throw new Error(await r.text());
+      added = (await r.json()).added;
+    }
+    if (imp.prizes.length) await importPrizes();
+    hide('importBox'); await load(true);
+    status('✔ Imported ' + [added && `${added} people`, imp.prizes.length && `${imp.prizes.length} prizes`].filter(Boolean).join(' + '));
+  } catch (e) { await load(true); alert('Import failed: ' + e.message); $('impGo').disabled = false; }
+  bulk = false;
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') hide('importBox'); });
 async function resetList() {
   if (!confirm('Clear the whole staff list and open registration again?\nPrizes and draw results are kept; a backup of the list is saved.')) return;
   await fetch('/people/reset', {method: 'POST'}); load(true);
@@ -1004,8 +1390,7 @@ async function resetList() {
 // Show one QR code as large as the screen allows, for people scanning from the back of the room.
 // kinds: one or both of 'wifi', 'reg'; both are shown side by side.
 function zoomQr(...kinds) {
-  $('qzBody').classList.toggle('two', kinds.length > 1);
-  $('qzBody').replaceChildren(...kinds.map(kind => {
+  $('qrPairRow').replaceChildren(...kinds.map(kind => {
     const wifi = kind === 'wifi', box = document.createElement('div');
     box.className = 'qz1';
     box.innerHTML = '<h2></h2><div class="qzcode"></div><div class="qzinfo"></div>';
@@ -1016,9 +1401,11 @@ function zoomQr(...kinds) {
     info.textContent = wifi ? `${state.ssid}${state.pass ? ' · Password: ' + state.pass : ''}` : $('regUrl').textContent;
     return box;
   }));
-  show('qrZoom');
+  if (prankJob) prankJob.cancel(); // names must not fall across the codes
+  closeZoom(); document.body.classList.add(kinds.length > 1 ? 'qrpair' : 'qrone');
 }
-addEventListener('keydown', e => { if (e.key === 'Escape') hide('qrZoom'); });
+function closeZoom() { document.body.classList.remove('qrpair', 'qrone'); }
+addEventListener('keydown', e => { if (e.key === 'Escape') closeZoom(); });
 async function setTimer() {
   const m = prompt('Close registration automatically after how many minutes?', '30');
   if (!m || !(+m > 0)) return;
@@ -1092,7 +1479,7 @@ const MS = [[1, 0], [1.35, 200], [0.7, 90]].map(([s, hue], i) => {
   if (i) { el.removeAttribute('id'); $('mlayer').appendChild(el); }
   const svg = el.querySelector('svg'); svg.setAttribute('width', 92 * s); svg.setAttribute('height', 108 * s);
   el.dataset.slot = i;
-  return {el, s, hue, c: 'gift', bubble: el.querySelector('.bubble'), x: 100 + i * 500, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, timer: 0};
+  return {el, s, hue, c: 'gift', bubble: el.querySelector('.bubble'), x: 500 + i * 250, y: 0, dir: 1, goal: null, target: null, done: null, busy: false, rest: 0, timer: 0};
 });
 const mascotOn = () => !!state.mascot;
 function say(m, text, ms, big) {
@@ -1128,9 +1515,9 @@ function special(m) {
     let moving = false;
     if (!el.hidden && (m.target || !m.busy && now > m.rest)) {
       if (!m.target && !m.goal) {
-        // While the scan card is expanded, stay right of it so the QR code stays clear.
+        // Stay right of the left column so the QR codes and the prize list stay clear.
         const c = $('regCard'), sr = $('stage').getBoundingClientRect(), k = sr.width / 1600;
-        const minX = !c.classList.contains('folded') && !document.body.classList.contains('bgonly') ? (c.getBoundingClientRect().right - sr.left) / k + 10 : 10;
+        const minX = !document.body.classList.contains('bgonly') ? (c.getBoundingClientRect().right - sr.left) / k + 10 : 10;
         m.goal = {x: minX + Math.random() * (1490 - minX), y: Math.random() * 680};
       }
       const g = m.target || m.goal, speed = m.target ? (m.slow ? 3.5 : 11) : 1.8 / Math.sqrt(m.s);
@@ -1189,7 +1576,7 @@ const labelDeg = t => +(/rotate\(([-\d.]+)/.exec(t.getAttribute('transform')) ||
 let prankJob = null; // {cancel(): Promise} while a prank is on screen
 async function prank() {
   const free = MS.filter(m => !m.busy && !m.target);
-  const quiet = () => mascotOn() && !spinning && !holdWheel && !document.querySelector('.overlay.show') && !document.body.classList.contains('bgonly');
+  const quiet = () => mascotOn() && !spinning && !holdWheel && !document.querySelector('.overlay.show') && !document.body.classList.contains('bgonly') && !document.body.matches('.qrpair,.qrone');
   if (prankJob || !quiet() || !free.length || $('wheel').querySelectorAll('text').length < 6) return;
   let off = false; const divs = [], drop = [], used = [];
   const fly = (d, x, y, rot, ms, ease) => { d.style.transition = `left ${ms}ms ${ease},top ${ms}ms ${ease},transform ${ms}ms ${ease},opacity ${ms}ms`; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`; };
@@ -1329,8 +1716,15 @@ async function mascotCheer(name, prize) {
 }
 
 // Sound: the organiser's own music/video file, or a YouTube link.
-let musicOn = true, track = 'custom', cheerOn = true, audio = null, musicTimer = null, customEl = null, playing = false;
-try { musicOn = localStorage.getItem('music') !== 'off'; track = localStorage.getItem('track') === 'youtube' ? 'youtube' : 'custom'; } catch {}
+let cheerOn = true, audio = null, customEl = null;
+// Two background sounds, each with its own switch: the uploaded file / clip, and the YouTube link.
+let fileSound = true, ytSound = false, filePlaying = false, ytPlaying = false;
+try {
+  // Before 4.0.18 there was one switch ("music") and a choice of source ("track").
+  const on = localStorage.getItem('music') !== 'off', yt = localStorage.getItem('track') === 'youtube';
+  fileSound = (localStorage.getItem('fileSound') || (on && !yt ? 'on' : 'off')) === 'on';
+  ytSound = (localStorage.getItem('ytSound') || (on && yt ? 'on' : 'off')) === 'on';
+} catch {}
 function ctx() { audio = audio || new AudioContext(); audio.resume(); return audio; }
 function tone(f, t, len, vol, type) {
   const o = audio.createOscillator(), g = audio.createGain();
@@ -1340,16 +1734,16 @@ function tone(f, t, len, vol, type) {
 }
 function playMusic() {
   // While the wheel spins only its own sound plays; music returns once the winner is shown.
-  if (!musicOn || playing || spinning) return;
-  playing = true; ctx();
-  if (track === 'youtube' && ytId(state.yt)) return ytPlay(ytId(state.yt));
-  if (!state.music) { playing = false; return; } // no file uploaded yet: silence
-  customEl = customEl || new Audio();
-  const src = '/music?v=' + state.music;
-  if (!customEl.src.endsWith(src)) customEl.src = src;
-  customEl.loop = true; customEl.volume = 1; customEl.play().catch(() => playing = false);
+  if (spinning) return;
+  if (ytSound && !ytPlaying && ytId(state.yt)) { ytPlaying = true; ytPlay(ytId(state.yt)); }
+  if (fileSound && !filePlaying && state.music) {
+    filePlaying = true; customEl = customEl || new Audio();
+    const src = '/music?v=' + state.music;
+    if (!customEl.src.endsWith(src)) customEl.src = src;
+    customEl.loop = true; customEl.volume = 1; customEl.play().catch(() => filePlaying = false);
+  }
 }
-function stopMusic() { clearInterval(musicTimer); musicTimer = null; if (customEl) customEl.pause(); if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); playing = false; }
+function stopMusic() { if (customEl) customEl.pause(); if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); filePlaying = ytPlaying = false; }
 // YouTube: a hidden player that only gives sound. Needs internet; without it nothing plays.
 let ytPlayer = null, ytWant = '';
 function ytId(url) {
@@ -1366,17 +1760,17 @@ function ytPlay(id) {
   if (window.YT) return;
   window.onYouTubeIframeAPIReady = () => {
     ytPlayer = new YT.Player('ytBox', {width: 200, height: 120, videoId: ytWant, playerVars: {autoplay: 1, playsinline: 1, controls: 0},
-      events: {onReady: e => { e.target.setVolume(100); if (playing && track === 'youtube') e.target.playVideo(); else e.target.pauseVideo(); },
+      events: {onReady: e => { e.target.setVolume(100); if (ytPlaying) e.target.playVideo(); else e.target.pauseVideo(); },
                onStateChange: e => { if (e.data === 0) e.target.playVideo(); }, // ended: loop
-               onError: () => { playing = false; status('YouTube could not play this link (no internet, or the video does not allow it).'); }}});
+               onError: () => { ytPlaying = false; status('YouTube could not play this link (no internet, or the video does not allow it).'); }}});
   };
   const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
-  sc.onerror = () => { playing = false; status('YouTube is not reachable (no internet?) – music is off.'); };
+  sc.onerror = () => { ytPlaying = false; status('YouTube is not reachable (no internet?) – music is off.'); };
   document.head.appendChild(sc);
 }
-function setMusic(on, t) {
-  musicOn = on; track = t;
-  try { localStorage.setItem('music', on ? 'on' : 'off'); localStorage.setItem('track', t); } catch {}
+function setSound(file, yt) {
+  fileSound = file; ytSound = yt;
+  try { localStorage.setItem('fileSound', file ? 'on' : 'off'); localStorage.setItem('ytSound', yt ? 'on' : 'off'); } catch {}
   stopMusic(); playMusic();
 }
 // Winner: fanfare + applause, then the background music comes back.
@@ -1428,7 +1822,7 @@ function thunder() {
 async function setMusicFile(file) {
   if (file && file.size > 500 * 1024 * 1024) return alert('Music file is larger than 500 MB.');
   await fetch('/music-upload', {method: 'POST', body: file || ''});
-  $('musicFile').value = ''; await load(true); if (customEl) customEl.src = '';
+  $('musicFile').value = ''; await load(true); if (customEl) { customEl.pause(); filePlaying = false; }
 }
 // Background mode: everything hidden except the background and the roaming mascots.
 function bgOnly(on) {
