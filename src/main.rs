@@ -182,7 +182,15 @@ fn edit_person(old: &str, new: &str, name: &str) -> std::io::Result<()> {
         r[2] = email.map_or(name.into(), |e| format!("{name}\t{e}"));
     }
     write_all(PEOPLE, &rows)?;
-    for (file, cols, col) in [(WINNERS, 3, 2), (ABSENT, 3, 2), (TOKENS, 2, 1), (IPS, 2, 1)] {
+    // Earlier rounds too: otherwise a past winner with a corrected ID could win again.
+    for (file, cols, col) in [
+        (WINNERS, 3, 2),
+        (ABSENT, 3, 2),
+        (HIST_WINNERS, 3, 2),
+        (HIST_ABSENT, 3, 2),
+        (TOKENS, 2, 1),
+        (IPS, 2, 1),
+    ] {
         let mut rows = read(file, cols);
         rows.iter_mut()
             .filter(|r| r[col] == old)
@@ -1388,6 +1396,25 @@ mod tests {
         assert_eq!(pick(&fresh, &prizes, &old, "First", 0).unwrap()[1], "A1");
         let both = vec![row("t", "Second", "A1"), row("t", "Second", "B2")];
         assert!(pick(&people, &prizes, &both, "First", 0).is_err());
+    }
+
+    /// The only test that touches data files (they live next to the test exe).
+    #[test]
+    fn edited_id_keeps_earlier_round_win() {
+        let files = [PEOPLE, WINNERS, ABSENT, HIST_WINNERS, HIST_ABSENT, TOKENS, IPS];
+        write_all(PEOPLE, &[row("2026-01-01 08:00:00", "ASWVN083", "Ann")]).unwrap();
+        let win = row("2026-01-01 09:00:00", "R1 · First", "ASWVN083");
+        write_all(HIST_WINNERS, &[win]).unwrap();
+        let away = row("2026-01-01 09:00:00", "R1 · Second", "ASWVN083");
+        write_all(HIST_ABSENT, &[away]).unwrap();
+        edit_person("ASWVN083", "ASWVN084", "Ann").unwrap();
+        let (person, won, away) = (people(), read(HIST_WINNERS, 3), read(HIST_ABSENT, 3));
+        for f in files {
+            let _ = fs::remove_file(path(f));
+        }
+        assert_eq!(person[0][1], "ASWVN084");
+        assert!(won_since(&won[0], &person[0]));
+        assert_eq!(away[0][2], "ASWVN084");
     }
 
     #[test]
