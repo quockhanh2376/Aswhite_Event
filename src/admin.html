@@ -79,6 +79,18 @@ body.asking #cont{top:3%}body.asking .mascot{pointer-events:none}body.asking #co
 .wqr{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:136px;border:3px solid #8b3dff;border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 0 14px rgba(139,61,255,.35)}
 .wqr img{display:block;width:100%;padding:6px;box-sizing:border-box}
 .qlbl{background:linear-gradient(90deg,#7c3aed,#9333ea);color:#fff;font-weight:800;font-size:11.5px;text-align:center;padding:3px 4px;white-space:nowrap}
+/* Enlarge a QR code: above the mascots (105) so nothing covers it while people scan. */
+.qlbl{display:flex;align-items:center;justify-content:center;gap:4px}
+.qz{background:rgba(255,255,255,.25);border-radius:5px;font-size:12px;line-height:1;padding:3px 4px}.qz:hover{background:rgba(255,255,255,.5)}
+#qrZoom{z-index:120;cursor:zoom-out}
+#qrZoom .pop{animation:none;min-width:0;max-width:98vw;padding:2.5vh 2.5vw}
+#qzBody{display:flex;justify-content:center;gap:3vw;--q:min(59.4vh,72vw)}
+#qzBody.two{--q:min(57.6vh,37.8vw)}
+.qz1{width:var(--q)}
+.qzcode{width:var(--q);height:var(--q);background:#fff;border-radius:16px;padding:10px}
+.qzcode>*{display:block;width:100%;height:100%}
+.qzinfo{font-weight:800;font-size:1.4em;color:#1f47c7;margin:.4em 0;overflow-wrap:anywhere}
+.qzboth{width:100%;padding:6px;border-radius:9px;background:linear-gradient(180deg,#8b5cf6,#5b21b6);color:#fff;font-weight:800;font-size:12px}
 .rqr{border:3px solid #2563eb;border-radius:14px;overflow:hidden;box-shadow:0 0 18px rgba(37,99,235,.45);background:#eaf1ff}
 .rqr .qlbl{background:linear-gradient(90deg,#1d4ed8,#2563eb)}.rqr .qr-frame{margin:6px}
 .wifi-row{display:flex;align-items:center;gap:9px;font-size:13.5px}
@@ -348,14 +360,14 @@ body:has(#settings.show) .mascot{visibility:hidden}
         <div class="card-head h-blue"><div class="t">▣ Scan to Register</div><button class="btn-top g-red" style="margin-left:auto;margin-right:6px;padding:4px 12px" onclick="resetList()" title="Clear the whole list and open registration again">🗑 Reset list</button><button class="btn-top g-navy" id="undoBtn" style="margin-right:8px;padding:4px 12px" onclick="undoReset()" title="Bring back the list from before the last Reset list">↶ Undo</button><button class="fold" id="foldBtn" onclick="fold()" title="Show / hide">▲</button></div>
         <div class="scan-body">
           <div class="wifi-box">
-            <div class="wqr" id="wqr" hidden><div class="qlbl">📶 ① Connect Wi-Fi</div><img id="qrWifi" alt="Wi-Fi QR code"></div>
+            <div class="wqr" id="wqr" hidden><div class="qlbl">① Connect Wi-Fi<button class="qz" onclick="zoomQr('wifi')" title="Enlarge the Wi-Fi QR code" aria-label="Enlarge the Wi-Fi QR code">🔍</button></div><img id="qrWifi" alt="Wi-Fi QR code"></div>
             <div class="wifi-row">📶 <span class="wifi-label">Wi-Fi SSID:</span><span class="wifi-val" id="ssid"></span></div>
             <div class="wifi-row">🔒 <span class="wifi-label">Password:</span><span class="wifi-val" id="pass"></span></div>
           </div>
           <div class="scan-ins"><span style="font-size:22px">📱</span><span id="scanIns">Connect your phone to the above Wi-Fi, then open the camera and scan the QR code to register.</span></div>
           <div class="qr-row">
             <div class="qr-col">
-              <div class="rqr"><div class="qlbl">👤 ② Register Account</div><div class="qr-frame"><i class="qc tl"></i><i class="qc tr"></i><i class="qc bl"></i><i class="qc br"></i>
+              <div class="rqr"><div class="qlbl">② Register Account<button class="qz" onclick="zoomQr('reg')" title="Enlarge the registration QR code" aria-label="Enlarge the registration QR code">🔍</button></div><div class="qr-frame"><i class="qc tl"></i><i class="qc tr"></i><i class="qc bl"></i><i class="qc br"></i>
                 <div id="qrReg" style="height:100%">{QR}</div>
               </div></div>
             </div>
@@ -364,9 +376,10 @@ body:has(#settings.show) .mascot{visibility:hidden}
               <div class="timer-label">⏱ Auto Close In</div>
               <button class="timer-box" id="countdown" onclick="setTimer()" title="Set the auto-close timer">--:--</button>
               <button class="btn-reg" id="regBtn" onclick="toggleReg()"></button>
+              <button class="qzboth" id="qzBoth" onclick="zoomQr('wifi', 'reg')" title="Show both QR codes large, side by side">🔍 Enlarge both QR</button>
             </div>
           </div>
-          <div class="url-bar">{URL}</div>
+          <div class="url-bar" id="regUrl">{URL}</div>
           <div class="credit"><span>V{VER}</span><span>by ZonNguyen</span></div>
         </div>
       </div>
@@ -464,6 +477,13 @@ body:has(#settings.show) .mascot{visibility:hidden}
     <div class="id" id="rId"></div>
     <div class="cd" id="cd" hidden>Not here? Auto skip in <b id="cdNum"></b></div>
     <div class="btns"><button class="next" onclick="closeResult()">Confirm Winner ▶</button><button class="skip" id="skipBtn">Skip (absent)</button><button class="test" id="testBtn" title="Practice spin: nothing is recorded">Skip (test)</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="qrZoom" onclick="hide('qrZoom')">
+  <div class="pop">
+    <div id="qzBody"></div>
+    <div class="rule">Click anywhere or press Esc to close</div>
   </div>
 </div>
 
@@ -739,7 +759,7 @@ async function spin() {
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
   // A prank on screen: put every name back first, then shuffle, then spin.
   if (prankJob) { spinning = true; await prankJob.cancel(); shuffle(); spinning = false; }
-  stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
+  hide('qrZoom'); stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
   // The mascot show must never block the draw: give up on it after 12 s or on any error.
   try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
   requestAnimationFrame(follow); $('chase').classList.add('on'); requestAnimationFrame(chase); status('Spinning…');
@@ -956,7 +976,7 @@ function follow() {
 function renderReg() {
   $('ssid').textContent = state.ssid || '(set in Settings)'; $('pass').textContent = state.pass || '–';
   $('undoBtn').hidden = !state.canUndo;
-  $('wqr').hidden = !state.ssid;
+  $('wqr').hidden = $('qzBoth').hidden = !state.ssid;
   $('scanIns').textContent = state.ssid ? '① Scan the small QR to connect to the Wi-Fi, ② then scan the big QR to register.' : 'Connect your phone to the above Wi-Fi, then open the camera and scan the QR code to register.';
   const key = state.ssid + '\u0001' + state.pass;
   if (key !== wifiKey) { wifiKey = key; $('qrWifi').src = '/wifi.svg?' + encodeURIComponent(key); }
@@ -981,6 +1001,24 @@ async function resetList() {
   if (!confirm('Clear the whole staff list and open registration again?\nPrizes and draw results are kept; a backup of the list is saved.')) return;
   await fetch('/people/reset', {method: 'POST'}); load(true);
 }
+// Show one QR code as large as the screen allows, for people scanning from the back of the room.
+// kinds: one or both of 'wifi', 'reg'; both are shown side by side.
+function zoomQr(...kinds) {
+  $('qzBody').classList.toggle('two', kinds.length > 1);
+  $('qzBody').replaceChildren(...kinds.map(kind => {
+    const wifi = kind === 'wifi', box = document.createElement('div');
+    box.className = 'qz1';
+    box.innerHTML = '<h2></h2><div class="qzcode"></div><div class="qzinfo"></div>';
+    const [title, code, info] = box.children;
+    title.textContent = wifi ? '① Connect Wi-Fi' : '② Register';
+    const qr = (wifi ? $('qrWifi') : $('qrReg').firstElementChild).cloneNode(true);
+    qr.removeAttribute('id'); code.append(qr);
+    info.textContent = wifi ? `${state.ssid}${state.pass ? ' · Password: ' + state.pass : ''}` : $('regUrl').textContent;
+    return box;
+  }));
+  show('qrZoom');
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') hide('qrZoom'); });
 async function setTimer() {
   const m = prompt('Close registration automatically after how many minutes?', '30');
   if (!m || !(+m > 0)) return;
