@@ -5,8 +5,10 @@
 use std::fs::{self, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Request, Response, Server};
 
@@ -451,6 +453,15 @@ fn main() {
             None => return open(&admin),
         },
     };
+    scan_networks(false); // the QR code needs the address right away
+    std::thread::spawn(|| {
+        let mut round = 0u32;
+        loop {
+            scan_networks(round.is_multiple_of(3));
+            round = round.wrapping_add(1);
+            std::thread::sleep(Duration::from_secs(4));
+        }
+    });
     tidy(&exe_dir()); // only now: an older copy still running would write its files back
     GAME.store(
         setting("game").parse().unwrap_or(1).clamp(1, games()),
@@ -711,8 +722,14 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         _ => None,
     };
     match (req.method(), url.as_str()) {
-        (Method::Get, "/") => req.respond(html(PHONE)),
-        (Method::Get, "/me") => req.respond(json(phone_json(me.as_deref()))),
+        (Method::Get, "/") => {
+            note_phone(&req);
+            req.respond(html(PHONE))
+        }
+        (Method::Get, "/me") => {
+            note_phone(&req);
+            req.respond(json(phone_json(me.as_deref())))
+        }
         (Method::Post, "/submit") => {
             let id = staff_id(&f("id")).unwrap_or_default();
             // Only the Staff ID is required; without a name the ID stands in (editable later by the organiser).
@@ -820,7 +837,19 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         }
         (Method::Get, "/admin") if local => req.respond(html(&admin_page())),
         (Method::Get, "/state") if local => req.respond(json(state_json())),
+        (Method::Get, "/reg.svg") if local => {
+            let url = reg_url(&net());
+            req.respond(html(&reg_qr(&url)))
+        }
+        (Method::Post, "/net") if local => {
+            set(&[("net", &f("net"))])?;
+            req.respond(Response::empty(204))
+        }
         (Method::Post, "/settings") if local => {
+            // Another Wi-Fi: what phones proved about the old one no longer counts.
+            if f("ssid") != setting("ssid") || f("pass") != setting("pass") {
+                net().phones.clear();
+            }
             set(&[
                 ("title", &f("title")),
                 ("ssid", &f("ssid")),
@@ -1445,20 +1474,150 @@ fn xlsx(games: &[Report]) -> Result<Vec<u8>, rust_xlsxwriter::XlsxError> {
     wb.save_to_buffer()
 }
 
-fn admin_page() -> String {
-    let ip = local_ip_address::local_ip()
-        .map(|i| i.to_string())
-        .unwrap_or_else(|_| "?".into());
-    let url = format!("http://{ip}:{PORT}/");
-    let qr = qrcode::QrCode::new(&url)
+/// Networks this computer is on, refreshed in the background (asking Windows takes a moment).
+struct Net {
+    all: Vec<(String, IpAddr)>,  // adapter name, IPv4 address
+    auto: Option<IpAddr>,        // the address Windows itself would use
+    wifi: Vec<(String, String)>, // adapter name, Wi-Fi name it is connected to
+    phones: Vec<(IpAddr, u64)>, // other devices that opened the page at the current address, last time
+    url: String,                // the address those phones used
+}
+static NET: Mutex<Net> = Mutex::new(Net {
+    all: Vec::new(),
+    auto: None,
+    wifi: Vec::new(),
+    phones: Vec::new(),
+    url: String::new(),
+});
+
+fn net() -> std::sync::MutexGuard<'static, Net> {
+    NET.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn usable(ip: &IpAddr) -> bool {
+    matches!(ip, IpAddr::V4(a) if !a.is_loopback() && !a.is_link_local() && !a.is_unspecified())
+}
+
+fn scan_networks(wifi_too: bool) {
+    let mut all = local_ip_address::list_afinet_netifas().unwrap_or_default();
+    all.retain(|(_, ip)| usable(ip));
+    let auto = local_ip_address::local_ip().ok().filter(usable);
+    let wifi = wifi_too.then(|| {
+        run_hidden("netsh", &["wlan", "show", "interfaces"])
+            .map(|t| wifi_names(&t))
+            .unwrap_or_default()
+    });
+    let mut n = net();
+    (n.all, n.auto) = (all, auto);
+    if let Some(w) = wifi {
+        n.wifi = w;
+    }
+}
+
+/// (adapter, Wi-Fi name) pairs in `netsh wlan show interfaces` output. Labels are translated by
+/// Windows except "SSID"; the adapter name is the first value of its block. Names that are not plain
+/// ASCII arrive garbled, so they are left out rather than reported as a wrong network.
+fn wifi_names(netsh: &str) -> Vec<(String, String)> {
+    let mut v = Vec::new();
+    let mut adapter = "";
+    for l in netsh.lines() {
+        let Some((k, val)) = l.split_once(" : ").map(|(k, x)| (k.trim(), x.trim())) else {
+            if l.trim().is_empty() {
+                adapter = "";
+            }
+            continue;
+        };
+        if adapter.is_empty() {
+            adapter = val;
+        } else if k == "SSID" && !val.is_empty() && val.is_ascii() {
+            v.push((adapter.to_string(), val.to_string()));
+        }
+    }
+    v
+}
+
+/// Adapter and address in the QR code: the organiser's choice while that network is up, else automatic.
+fn reg_net(n: &Net, chosen: &str) -> Option<(String, IpAddr)> {
+    n.all
+        .iter()
+        .find(|(name, _)| !chosen.is_empty() && name == chosen)
+        .or_else(|| n.all.iter().find(|(_, ip)| Some(*ip) == n.auto))
+        .or(n.all.first())
+        .cloned()
+}
+
+fn reg_url(n: &Net) -> String {
+    let ip = reg_net(n, &setting("net")).map_or("?".into(), |(_, ip)| ip.to_string());
+    format!("http://{ip}:{PORT}/")
+}
+
+/// A page opened from another device through the address in the QR code proves the network works.
+fn note_phone(req: &Request) {
+    let Some(from) = req.remote_addr().map(|a| a.ip()) else {
+        return;
+    };
+    let host = req.headers().iter().find(|h| h.field.equiv("Host"));
+    let used = format!("http://{}/", host.map_or("", |h| h.value.as_str()));
+    let mut n = net();
+    if from.is_loopback() || n.all.iter().any(|(_, ip)| *ip == from) || used != reg_url(&n) {
+        return;
+    }
+    if n.url != used {
+        n.phones.clear();
+        n.url = used;
+    }
+    n.phones.retain(|(ip, _)| *ip != from);
+    n.phones.push((from, epoch()));
+}
+
+/// The network check box: address in the QR code, networks to choose from, phones seen on it.
+fn net_json() -> String {
+    let n = net();
+    let (url, chosen) = (reg_url(&n), setting("net"));
+    let cur = reg_net(&n, &chosen);
+    let seen: &[(IpAddr, u64)] = if n.url == url { &n.phones } else { &[] };
+    let wifi = |name: &str| {
+        let w = n.wifi.iter().find(|(a, _)| a == name);
+        js(w.map_or("", |(_, ssid)| ssid))
+    };
+    let list: Vec<String> = n
+        .all
+        .iter()
+        .map(|(name, ip)| {
+            format!(
+                "{{\"name\":{},\"ip\":\"{ip}\",\"wifi\":{},\"used\":{}}}",
+                js(name),
+                wifi(name),
+                cur.as_ref().is_some_and(|c| c.1 == *ip)
+            )
+        })
+        .collect();
+    format!(
+        "{{\"url\":{},\"chosen\":{},\"seen\":{},\"live\":{},\"last\":{},\"list\":[{}]}}",
+        js(&url),
+        js(&chosen),
+        seen.len(),
+        // An open page asks every 2 s; a locked phone stops asking.
+        seen.iter().filter(|(_, t)| epoch() - t < 10).count(),
+        seen.iter().map(|(_, t)| *t).max().unwrap_or(0),
+        list.join(",")
+    )
+}
+
+fn reg_qr(url: &str) -> String {
+    qrcode::QrCode::new(url)
         .map(|c| {
             c.render::<qrcode::render::svg::Color>()
                 .min_dimensions(200, 200)
                 .build()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+fn admin_page() -> String {
+    let url = reg_url(&net());
     ADMIN
-        .replace("{QR}", &qr)
+        .replace("{QR}", &reg_qr(&url))
         .replace("{URL}", &url)
         .replace("{VER}", env!("CARGO_PKG_VERSION"))
 }
@@ -1591,7 +1750,8 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"musicVideo\":{},\"games\":[{}],\"game\":{},\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"askName\":{},\"oneDevice\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"net\":{},\"musicVideo\":{},\"games\":[{}],\"game\":{},\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"askName\":{},\"oneDevice\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        net_json(),
         music_is_video(),
         per_game.join(","),
         game(),
@@ -2045,6 +2205,30 @@ mod tests {
         let kept = kept.filter(|e| e.path().extension().is_some_and(|x| x == "loose"));
         assert_eq!(kept.count(), 1);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn network_choice_and_wifi_names() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        let mut n = Net {
+            all: vec![
+                ("Ethernet".into(), ip("10.0.0.5")),
+                ("Wi-Fi".into(), ip("192.168.1.7")),
+            ],
+            auto: Some(ip("10.0.0.5")),
+            wifi: vec![],
+            phones: vec![],
+            url: String::new(),
+        };
+        assert_eq!(reg_net(&n, "").unwrap().0, "Ethernet");
+        assert_eq!(reg_net(&n, "Wi-Fi").unwrap().1, ip("192.168.1.7"));
+        n.all.pop(); // the chosen network went away
+        assert_eq!(reg_net(&n, "Wi-Fi").unwrap().0, "Ethernet");
+        n.all.clear();
+        assert!(reg_net(&n, "Wi-Fi").is_none());
+        assert!(!usable(&ip("169.254.1.1")) && !usable(&ip("127.0.0.1")) && !usable(&ip("::1")));
+        let out = "\r\nThere are 2 interfaces on the system:\r\n\r\n    Name                   : Wi-Fi\r\n    Physical address       : aa:bb:cc\r\n    State                  : connected\r\n    SSID                   : Level 6\r\n    BSSID                  : 11:22:33\r\n\r\n    Name                   : Wi-Fi 2\r\n    State                  : disconnected\r\n";
+        assert_eq!(wifi_names(out), [("Wi-Fi".into(), "Level 6".into())]);
     }
 
     #[test]

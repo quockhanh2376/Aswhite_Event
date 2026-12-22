@@ -18,7 +18,7 @@ QR check-in for events: Staff ID (ASWVN + digits) and full name, prizes, lucky d
    Prizes are drawn in the order of the Prizes list (use ↑ ↓ to reorder, ✕ to delete an undrawn prize).
    **Spins** per prize (default 1): with 2 or more, each spin runs about 9 s and nearly stops, then takes off again before the result. The last two prizes in the list get a longer finish with a drumroll, and the top prize (last in the list) also dims the screen and counts down 10…0 in the middle of the wheel. Phones show the winner only once the wheel has stopped.
    **Reset** clears all draw results (a dated `.bak` copy is kept). **Settings** sets the event title and the background image.
-   **Fullscreen** for the TV. The staff list scrolls by itself and greets each new registration.
+   **Full** for the TV (**Background**, the other half of that button, shows only the background). The staff list scrolls by itself and greets each new registration.
    **Settings** also holds the event Wi-Fi (SSID + password, shown above the QR codes with a Wi-Fi join QR)
    and "Winner can spin the next prize from their phone": the latest winner's phone then shows a Spin button.
    **Registration**: close it by hand, or click the timer to close it automatically after N minutes.
@@ -29,4 +29,6 @@ QR check-in for events: Staff ID (ASWVN + digits) and full name, prizes, lucky d
 5. **Export Result**: sheet *Participants* (with a Note column showing prizes won) and sheet *Winners*.
 
 All data (staff, prizes, winners, settings, background, music) is kept in the folder `asw-event-data` next to the exe. Move or copy both together. Loose `asw-event-*` files from earlier versions are moved into it at the first start.
+The **speaker button** next to Settings turns the background music (YouTube and file) off and on again at once, for the MC; draw sounds stay on.
+**Network check** (under the QR code) turns green once a phone has opened the registration page, lets you choose the network when the computer has several, and the QR code follows a change of address by itself.
 The admin page only opens on the laptop itself.

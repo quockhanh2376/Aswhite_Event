@@ -8,6 +8,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
+body{position:relative;overflow:clip} /* with this, focusing a field can never shift the page */
 body{font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 50% 42%,#6833ff 0%,#32138c 42%,#17084a 85%,#0e0430 100%)}
 body::before{content:"";position:fixed;inset:-50%;background:repeating-conic-gradient(from 0deg,rgba(128,84,255,.14) 0deg 10deg,transparent 10deg 20deg);pointer-events:none}
 #bgVideo{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:-1;display:none}
@@ -35,16 +36,21 @@ body.bgonly #bgHint{animation:hint 4s forwards}@keyframes hint{0%,70%{opacity:1}
 .ribbon span{font-family:Montserrat,sans-serif;font-weight:900;font-style:italic;font-size:32px;line-height:1;background:linear-gradient(180deg,#fff9c4,#ffd53d 48%,#ff9800);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #661700);display:inline-block;transform:skewX(8deg)}
 .header-gift{margin-left:16px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));transform:rotate(8deg)}
 .top-actions{display:flex;gap:10px}
+.split{display:flex;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.35)}.split .btn-top{box-shadow:inset 0 1px 1px rgba(255,255,255,.4)}
+.split .btn-top{min-width:104px;justify-content:center}
+.split .btn-top:first-child{border-radius:10px 0 0 10px;border-right:0}.split .btn-top:last-child{border-radius:0 10px 10px 0;border-left:2px solid rgba(255,255,255,.75)}
+.split .on{background:linear-gradient(180deg,#ffe066,#f59f00);color:#3d2600}
+.muteb{padding:7px 10px}.muteb .off{display:none}.muteb.muted{background:linear-gradient(180deg,#f0525f,#b3121f)}.muteb.muted .on{display:none}.muteb.muted .off{display:inline}
 .shout{font-family:Montserrat,sans-serif;font-weight:900;font-size:1.6em;color:#dc2626;margin:.4em 0 .8em;animation:flash2 1s steps(2) infinite}
 @keyframes flash2{50%{opacity:.25}}
 #cont{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:101;text-align:center;pointer-events:auto;background:rgba(20,6,60,.72);border:4px solid #facc15;border-radius:26px;padding:12px 46px 16px;box-shadow:0 0 50px rgba(250,204,21,.6)}
-#cont .big{font-family:Montserrat,sans-serif;font-weight:900;font-size:clamp(40px,6vw,96px);line-height:1;color:#fde047;text-shadow:0 5px 0 #b91c1c,0 0 30px #f59e0b;animation:flash2 .8s steps(2) infinite}
-#cont .clock{font-family:Montserrat,sans-serif;font-weight:900;font-size:clamp(30px,4vw,64px);color:#fff;letter-spacing:3px}
+#cont .big{font-family:Montserrat,sans-serif;font-weight:900;font-size:calc(96px*var(--fit,1));line-height:1;color:#fde047;text-shadow:0 5px 0 #b91c1c,0 0 30px #f59e0b;animation:flash2 .8s steps(2) infinite}
+#cont .clock{font-family:Montserrat,sans-serif;font-weight:900;font-size:calc(64px*var(--fit,1));color:#fff;letter-spacing:3px}
 body.asking #cont{top:3%}body.asking .mascot{pointer-events:none}body.asking #cont .clock,body.asking #cont .hint{display:none}
 #cont .hint{font-weight:700;color:#e9d5ff}
 #cont .mini{position:absolute;right:10px;top:10px}
-.pop.thanks{min-width:min(60vw,900px)}
-.wlist{columns:2;column-gap:2em;text-align:left;max-height:45vh;overflow:auto;font-size:.95em;margin:.5em 0}
+.pop.thanks{min-width:900px}
+.wlist{columns:2;column-gap:2em;text-align:left;max-height:405px;overflow:auto;font-size:.95em;margin:.5em 0}
 .wlist div{break-inside:avoid;padding:2px 0}.wlist b{color:#b45309}
 .cd{margin-top:.6em;font-weight:800;color:#b91c1c;font-size:1.2em}
 .cd b{display:block;font-family:Montserrat,sans-serif;font-size:5em;line-height:1;color:#dc2626;text-shadow:0 4px 0 #fecaca;animation:cdpop 1s infinite}
@@ -132,6 +138,23 @@ body.qrpair .mascot,body.qrone .mascot{visibility:hidden}
 #rows td.n{white-space:nowrap}
 #rows tr.flash td{background:#fde047!important;color:#1e1b4b;transition:none}
 .url-bar{border-top:1px solid #e1e8fa;padding-top:7px;text-align:center;font-size:13px;font-weight:700;color:#1f2b4d}
+/* Network check: grey = unknown, amber = no phone yet, green = a phone got through, red = no network */
+.netbar{display:flex;align-items:center;gap:8px;width:100%;padding:4px 10px;border-radius:9px;background:#fff7e0;box-shadow:inset 0 0 0 1.5px #f5c451;color:#6b4300;font-size:12.5px;line-height:18px;font-weight:700;text-align:left}
+.netbar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.netbar b{color:#1454d6;white-space:nowrap}
+.netbar i,.netbig i{flex:none;width:11px;height:11px;border-radius:50%;background:#f59e0b}
+.netbar.ok{background:#e4fbee;box-shadow:inset 0 0 0 1.5px #4ecb87;color:#0b5a32}.ok>i{background:#16a34a!important}
+.netbar.bad{background:#ffe9e9;box-shadow:inset 0 0 0 1.5px #f08a8a;color:#8f1414}.bad>i{background:#dc2626!important}
+#netBox{z-index:400}
+#netBox .pop{width:640px;max-height:846px;overflow:auto;text-align:left;font-size:15px;padding:22px 28px}
+#netBox h2{font-size:22px}#netBox h3{font-size:14px;margin:14px 0 6px;color:#2f3c63}
+#netBox ol{margin:0 0 6px 20px;line-height:1.55}#netBox p{line-height:1.45;color:#4a4463;margin-bottom:14px}
+.netbig{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:14px;background:#fff}
+.netbig i{width:24px;height:24px}.netbig b{display:block;font-size:18px}.netbig small{font-size:13.5px;color:#4a4463}
+.netqr{display:flex;justify-content:center;gap:26px;margin-top:12px}.netqr div{text-align:center;font-weight:800;font-size:13.5px}
+.netqr svg,.netqr img{display:block;width:170px;height:170px;margin-top:4px;padding:6px;border-radius:10px;background:#fff}
+.netwarn{margin-top:8px;padding:9px 14px;border-radius:11px;background:#ffe9e9;color:#8f1414;font-weight:700}
+#netList label{display:flex;align-items:center;gap:10px;padding:7px 12px;margin-bottom:5px;border-radius:10px;background:#fff;font-weight:700;cursor:pointer}
+#netList label:has(:checked){box-shadow:inset 0 0 0 2px #2998ff}#netList small{margin-left:auto;color:#4a4463;font-weight:600}
 .credit{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:#7c3aed;margin-top:-4px}
 /* Tables */
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -251,7 +274,9 @@ body.spinning .rim .bezel{animation:none}
 /* Modals */
 .overlay{position:fixed;inset:0;background:rgba(11,4,38,.78);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;z-index:100}
 .overlay.show{display:flex}
-.pop{background:linear-gradient(180deg,#fffdf5,#fff3c4);border:4px solid #fbbf24;border-radius:24px;padding:4vh 4vw;text-align:center;color:#1e1b4b;box-shadow:0 0 50px rgba(251,191,36,.75);animation:pop .4s cubic-bezier(.175,.885,.32,1.275);min-width:min(40vw,640px);font-size:clamp(14px,1.1vw,24px)}
+/* Boxes are sized for the 1600×900 stage and zoomed with it (see fit), so they look the same on a laptop and a TV. */
+.overlay>.pop{zoom:var(--fit,1)}
+.pop{background:linear-gradient(180deg,#fffdf5,#fff3c4);border:4px solid #fbbf24;border-radius:24px;padding:36px 64px;text-align:center;color:#1e1b4b;box-shadow:0 0 50px rgba(251,191,36,.75);animation:pop .4s cubic-bezier(.175,.885,.32,1.275);min-width:640px;font-size:17.6px}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 .pop h2{font-family:Montserrat,sans-serif;font-size:1.5em;font-weight:900;color:#d97706;text-transform:uppercase;margin-bottom:.3em}
 .pop .prize{font-weight:800;font-size:1.5em;color:#b45309}
@@ -332,7 +357,7 @@ body.spinning .rim .bezel{animation:none}
 .mascot[data-c=bee] .bubble::before{content:"🍯";position:absolute;left:-14px;top:-14px;font-size:20px}
 .bubble.big{font-size:24px;padding:14px 22px}
 .b-shuffle.pressed,#spin.pressed{transform:translateY(6px) scale(.97)}
-.form{max-height:92vh;overflow:auto}
+.form{max-height:828px;overflow:auto}
 .form textarea{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;font-size:14px;border:1.5px solid #cbd7f7;border-radius:9px;min-height:6.5em}
 #storm{position:fixed;inset:0;z-index:104;pointer-events:none;opacity:0}
 #storm svg{position:absolute;inset:0;width:100%;height:100%}
@@ -348,8 +373,8 @@ body.suspense .pointer{filter:drop-shadow(0 0 14px #fde047) drop-shadow(0 6px 8p
 .pointer{transform-origin:50% 25%;transition:transform .12s}
 .confetti{position:fixed;top:-3vh;width:1vh;height:1.6vh;z-index:110;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-.form{text-align:left;font-size:15px;width:min(1080px,94vw)}
-.form>.btns{position:sticky;bottom:-4vh;margin:1em -4vw -4vh;padding:12px 0;background:linear-gradient(180deg,rgba(255,243,196,.85),#fff3c4);border-top:1.5px solid #fde68a;z-index:2}
+.form{text-align:left;font-size:14px;width:1260px;padding:18px 34px}
+.form>.btns{position:sticky;bottom:-18px;margin:14px -34px -18px;padding:9px 0;background:linear-gradient(180deg,rgba(255,243,196,.85),#fff3c4);border-top:1.5px solid #fde68a;z-index:2}
 body:has(#settings.show) .mascot,body:has(#importBox.show) .mascot{visibility:hidden}
 .imp{margin-left:auto;margin-right:6px;padding:4px 10px;z-index:1;font-size:13px}.card-head:has(>.imp){padding-left:12px;padding-right:10px;white-space:nowrap;font-size:15.5px}.imp+input+.total-pill{padding:3px 9px;font-size:12.5px}
 body.qrpair .imp,body.qrpair .iemenu{display:none}
@@ -357,7 +382,7 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
 .iemenu button{display:block;width:100%;padding:9px 12px;border-radius:8px;background:none;color:#192242;font-weight:800;font-size:14px;text-align:left}
 .iemenu button:hover:enabled{background:#e7f0ff}.iemenu button:disabled{opacity:.45;cursor:default}
 .iemenu small{display:block;margin-top:1px;font-weight:600;font-size:12px;color:#5b6689}
-#importBox .pop{width:min(900px,94vw);max-height:92vh;display:flex;flex-direction:column;text-align:left;font-size:15px;padding:24px 30px;cursor:default}
+#importBox .pop{width:900px;max-height:828px;display:flex;flex-direction:column;text-align:left;font-size:15px;padding:24px 30px;cursor:default}
 #importBox h2{text-transform:none;color:#1e1b4b}
 #importBox .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0}
 #importBox select{width:100%;margin-top:3px;padding:7px;font:inherit;border:1.5px solid #cbd7f7;border-radius:8px;background:#fff}
@@ -373,11 +398,10 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
 #impPrize{margin-top:12px;padding-top:10px;border-top:2px solid #fde68a}
 #impPrize .scroll{max-height:210px;min-height:0}#impPrize .check{margin-top:8px}
 #importBox .check input{width:18px;height:18px}
-.form .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 2.2em;align-items:start}
+.form .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px;align-items:start}
 .form h3{margin:1em 0 0;padding-bottom:.25em;border-bottom:2px solid #fde68a;font-size:1.05em;color:#7c2d12}
 .form .cols h3:first-child{margin-top:.4em}
 .form .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6em;align-items:stretch}.form .three label{font-size:.92em;display:flex;flex-direction:column;justify-content:space-between}.form .three select{min-width:0}
-@media (max-width:760px){.form .cols{grid-template-columns:1fr}}
 .form h2{text-transform:none;color:#1e1b4b}
 .form label{display:block;font-weight:700;margin-top:.8em}
 .form input[type=number],.form input[type=text],.form input:not([type]),.form input[type=file],.form select{width:100%;margin-top:.3em;padding:.55em .7em;font:inherit;border:1.5px solid #cbd7f7;border-radius:9px;background:#fff}
@@ -404,10 +428,13 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
     </div>
     <div class="theme" id="theme"></div>
     <div class="top-actions">
-      <button class="btn-top g-blue" onclick="bgOnly(true)" title="Show only the background and the mascots (click anywhere or Esc to return)">🖼 Background</button>
+      <div class="split" role="group" aria-label="Screen">
+        <button class="btn-top g-navy" id="fullBtn" onclick="fullscreen()" aria-pressed="false" title="Full screen on / off">⛶ Full</button>
+        <button class="btn-top g-blue" onclick="bgOnly(true)" title="Show only the background and the mascots (click anywhere or Esc to return)">🖼 Background</button>
+      </div>
       <button class="btn-top g-navy" onclick="location.href='/export'">⬇ Export Result</button>
-      <button class="btn-top g-navy" onclick="fullscreen()">⛶ Fullscreen</button>
       <button class="btn-top g-violet" onclick="openSettings()">⚙ Settings</button>
+      <button class="btn-top g-violet muteb" id="muteBtn" onclick="setMute(!musicOff)" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     </div>
   </header>
 
@@ -437,6 +464,7 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
               <button class="qzboth" id="qzBoth" onclick="zoomQr('wifi', 'reg')" title="Show both QR codes large, side by side">🔍 Enlarge both QR</button>
             </div>
           </div>
+          <button class="netbar" id="netBtn" onclick="openNet()" title="Check that phones can reach this computer"><i></i><span id="netMsg">Checking network…</span><b>Network ▸</b></button>
           <div class="url-bar" id="regUrl">{URL}</div>
           <div class="credit"><span>V{VER}</span><span>by ZonNguyen</span></div>
         </div>
@@ -578,6 +606,20 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
     <div class="btns"><button class="next" id="impGo" onclick="doImport()"></button><button class="skip" onclick="hide('importBox')">Cancel</button></div>
   </div>
 </div>
+<div class="overlay" id="netBox" onclick="if (event.target === this) hide('netBox')">
+  <div class="pop">
+    <h2>Network check</h2>
+    <div class="netbig" id="netBig"><i></i><div><b id="netTitle"></b><small id="netSub"></small></div></div>
+    <div class="netwarn" id="netWarn" hidden></div>
+    <div class="netqr" id="netQr"></div>
+    <h3>Network used by the registration QR code</h3>
+    <div id="netList"></div>
+    <h3>Test with one phone (nobody has to register)</h3>
+    <ol><li>Turn off mobile data (4G/5G) on the phone.</li><li>Scan ① to join the Wi-Fi, then ② to open the page. No need to press Register.</li><li>The light above turns green within a few seconds.</li></ol>
+    <p>Still not green? Choose another network above, turn off “AP / client isolation” or “guest” mode on the router, and allow this app in Windows Firewall.</p>
+    <button class="btn-top g-blue" onclick="hide('netBox')">Close</button>
+  </div>
+</div>
 <div class="overlay" id="thanks" onclick="hide('thanks')">
   <div class="pop thanks">
     <h2>💖 Cảm ơn mọi người! 💖</h2>
@@ -597,18 +639,18 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
       <label>Event name:<input id="themeInput" maxlength="80" placeholder="e.g. Year End Party 2026 – Together We Shine"></label>
       <div class="two"><label>Wi-Fi SSID<input id="ssidInput" maxlength="32"></label><label>Wi-Fi Password<input id="passInput" maxlength="63"></label></div>
       <label class="check"><input type="checkbox" id="winnerSpinInput"> Winner can spin the next prize from their phone</label>
-      <h3>🔁 Quay tiếp (next round)</h3>
-      <label>Countdown<input id="contMinsInput" type="number" min="1" max="120" step="1"></label>
-      <label>"Quay tiếp"<textarea id="contPhrasesInput"></textarea></label>
-      <label>⏱ Absence countdown<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label>
       <label class="check"><input type="checkbox" id="oneDevInput"> 📱 One phone registers only one Staff ID (turn off to let someone register for a colleague whose phone broke)</label>
       <label class="check"><input type="checkbox" id="nameReqInput"> 👤 Full name is required when registering (off = Staff ID is enough)</label>
+      <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
+        <button type="button" class="skip" onclick="testStaff('add')">Add 50 staff + 3 prizes</button>
+        <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
+    </div>
+    <div>
+      <h3>🖼 Pictures</h3>
       <label>🖼 Background: picture or video (MP4/WebM, max 500 MB)<input id="bgInput" type="file" accept="image/*,video/mp4,video/webm"></label>
       <div id="bgInfo" class="bginfo"></div>
       <label>Wheel avatar (JPG/PNG, 5MB)<input id="hubInput" type="file" accept="image/*"></label>
       <button type="button" class="skip bgbtn" style="margin-top:.5em" onclick="setHub(null)">Use default (ASW logo)</button>
-    </div>
-    <div>
       <h3>🎵 Sound</h3>
       <label>Music or video file (max 500 MB)<input id="musicFile" type="file" accept="audio/*,video/mp4,video/webm" onchange="$('musicBgBox').hidden = !isVideo(this.files[0])"></label>
       <div id="musicInfo" class="rule"></div>
@@ -616,6 +658,11 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
       <label class="check"><input type="checkbox" id="fileSoundInput"> 🔊 Play the sound of this file / video clip</label>
       <label>YouTube link<input id="ytInput" placeholder="https://www.youtube.com/watch?v=..." oninput="$('ytSoundInput').checked = !!ytId(this.value.trim())"></label>
       <label class="check"><input type="checkbox" id="ytSoundInput"> 🔊 Play the sound of the YouTube link</label>
+    </div>
+    <div>
+      <h3>🔁 Quay tiếp (next round)</h3>
+      <div class="two"><label>Countdown<input id="contMinsInput" type="number" min="1" max="120" step="1"></label><label>⏱ Absence countdown<input id="absentInput" type="number" min="0" max="120" step="1" placeholder="0"></label></div>
+      <label>"Quay tiếp"<textarea id="contPhrasesInput"></textarea></label>
       <h3>🎁 Mascots</h3>
       <label class="check"><input type="checkbox" id="mascotInput"> Animation</label>
       <div class="three">
@@ -623,11 +670,8 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
         <label>Big<select id="char1"></select></label>
         <label>Small<select id="char2"></select></label>
       </div>
-      <label><textarea id="phrasesInput"></textarea></label>
+      <label>What they say<textarea id="phrasesInput"></textarea></label>
       <label title="{name} = winner, {prize} = prize">🎉 Winners<textarea id="winPhrasesInput"></textarea></label>
-      <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
-        <button type="button" class="skip" onclick="testStaff('add')">Add 50 staff + 3 prizes</button>
-        <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
     </div>
     </div>
     <div class="btns"><button class="next">Save</button><button type="button" class="skip" onclick="hide('settings')">Cancel</button></div>
@@ -1056,12 +1100,14 @@ $('settingsForm').onsubmit = async e => {
   e.preventDefault();
   const mf = $('musicFile').files[0], alsoBg = isVideo(mf) && $('musicBg').checked && !$('bgInput').files[0] && await canShow(mf);
   if (mf) { await setMusicFile(mf); if (alsoBg) await fetch('/music-to-bg', {method: 'POST'}); }
+  const newWifi = $('ssidInput').value.trim() && ($('ssidInput').value !== state.ssid || $('passInput').value !== state.pass);
   await fetch('/settings', {method: 'POST', body: nfc({title: $('titleInput').value, ssid: $('ssidInput').value, pass: $('passInput').value, winner_spin: $('winnerSpinInput').checked ? 'on' : '', mascot: $('mascotInput').checked ? 'on' : 'off', ask_name: $('nameReqInput').checked ? 'on' : '', one_device: $('oneDevInput').checked ? '' : 'off', chars: [0, 1, 2].map(i => $('char' + i).value).join(','), theme: $('themeInput').value, yt: $('ytInput').value.trim(), cont_mins: Math.max(1, Math.min(120, parseInt($('contMinsInput').value) || 15)), cont_phrases: $('contPhrasesInput').value.trim(), win_phrases: $('winPhrasesInput').value.trim(), absent_secs: Math.max(0, Math.min(120, parseInt($('absentInput').value) || 0)), phrases: $('phrasesInput').value.trim() || '-'})});
   const file = $('bgInput').files[0];
   if (file) await setBg(file);
   if ($('hubInput').files[0]) await setHub($('hubInput').files[0]);
   hide('settings'); await load(true);
   setSound($('fileSoundInput').checked, $('ytSoundInput').checked);
+  if (newWifi) openNet(); // check it with one phone before the staff scan
 };
 
 async function setHub(file) {
@@ -1141,7 +1187,51 @@ function follow() {
   }
   requestAnimationFrame(follow);
 }
+// Network check: has any phone opened the page through the address in the QR code?
+let netUrl = '', netKey = '';
+function renderNet() {
+  const n = state.net, up = n.list.length > 0, cur = n.list.find(x => x.used) || {};
+  if (netUrl && n.url !== netUrl) newQr(n.url); // this computer changed network: the old code leads nowhere
+  netUrl = n.url;
+  const mins = Math.floor((state.now - n.last) / 60), ago = mins < 1 ? 'less than a minute ago' : `${mins} min ago`;
+  const kind = !up ? 'bad' : n.seen ? 'ok' : '';
+  const ph = k => `${k} phone${k > 1 ? 's' : ''}`;
+  const title = !up ? 'This computer has no network' : n.seen ? (n.live ? `OK – ${ph(n.live)} connected now` : 'OK – phones can connect') : 'Not tested yet – try one phone first';
+  // The Wi-Fi this computer uses is known only when it is on Wi-Fi itself (not on a cable).
+  const other = !n.seen && cur.wifi && state.ssid && /^[ -~]+$/.test(state.ssid) && cur.wifi !== state.ssid;
+  $('netBtn').className = 'netbar ' + (other ? 'bad' : kind);
+  $('netMsg').textContent = other ? `Computer is on another Wi-Fi: ${cur.wifi}` : title;
+  $('netBig').className = 'netbig ' + kind; $('netTitle').textContent = title;
+  $('netSub').textContent = !up ? 'Connect it to the Wi-Fi router, by cable or Wi-Fi.' : n.seen ? `${ph(n.seen)} opened ${n.url} – last one ${ago}` : `No phone has got in yet. Test one before the staff start scanning. Waiting for ${n.url}`;
+  $('netWarn').hidden = !other;
+  $('netWarn').textContent = other ? `This computer is on Wi-Fi “${cur.wifi}”, but the Wi-Fi QR code sends phones to “${state.ssid}”. Use the same one, unless both belong to the same router.` : '';
+  const key = JSON.stringify([n.list, n.chosen]);
+  if (key === netKey) return;
+  netKey = key;
+  const row = (v, on, name, info) => `<label><input type="radio" name="net" value="${esc(v)}" ${on ? 'checked' : ''} onchange="setNet(this.value)">${name}<small>${info}</small></label>`;
+  const gone = n.chosen && !n.list.some(x => x.name === n.chosen);
+  $('netList').innerHTML = row('', !n.chosen, 'Automatic', n.chosen ? '' : esc(cur.ip || ''))
+    + n.list.map(x => row(x.name, n.chosen === x.name, esc(x.name) + (x.wifi ? ` – Wi-Fi “${esc(x.wifi)}”` : ''), esc(x.ip))).join('')
+    + (gone ? row(n.chosen, true, esc(n.chosen), 'not connected – using automatic') : '');
+}
+// Both codes again inside the box, so a phone can be tested without closing it.
+function netCodes() {
+  $('netQr').replaceChildren(...[state.ssid && ['① Join Wi-Fi', $('qrWifi')], ['② Open the page', $('qrReg').firstElementChild]].filter(Boolean).map(([t, code]) => {
+    const d = document.createElement('div'), c = code.cloneNode(true); c.removeAttribute('id'); d.append(t, c); return d;
+  }));
+}
+function openNet() { netCodes(); show('netBox'); }
+async function setNet(v) { await fetch('/net', {method: 'POST', body: new URLSearchParams({net: v})}); load(true); }
+async function newQr(url) {
+  $('qrReg').innerHTML = await (await fetch('/reg.svg', {cache: 'no-store'})).text();
+  $('regUrl').textContent = url; netCodes();
+  // An enlarged code on screen is a copy: draw it again.
+  const c = document.body.classList, was = c.contains('qrpair') ? ['wifi', 'reg'] : c.contains('qrone') && $('qrPairRow').textContent.includes('Register') ? ['reg'] : null;
+  if (was) zoomQr(...was);
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') hide('netBox'); });
 function renderReg() {
+  renderNet();
   $('ssid').textContent = state.ssid || '(set in Settings)'; $('pass').textContent = state.pass || '–';
   $('undoBtn').hidden = !state.canUndo;
   $('wqr').hidden = $('qzBoth').hidden = !state.ssid;
@@ -1423,7 +1513,7 @@ $('prizeForm').onsubmit = async e => {
 };
 
 // Fit the 1600x900 stage to any screen.
-function fit() { const s = `scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; $('stage').style.transform = s; $('mlayer').style.transform = s; }
+function fit() { const k = Math.min(innerWidth / 1600, innerHeight / 900), s = `scale(${k})`; document.documentElement.style.setProperty('--fit', k); $('stage').style.transform = s; $('mlayer').style.transform = s; }
 addEventListener('resize', fit); fit();
 (function decorate() {
   const c = ['#facc15','#ec4899','#38bdf8','#4ade80','#f97316','#c084fc'];
@@ -1718,6 +1808,8 @@ async function mascotCheer(name, prize) {
 // Sound: the organiser's own music/video file, or a YouTube link.
 let cheerOn = true, audio = null, customEl = null;
 // Two background sounds, each with its own switch: the uploaded file / clip, and the YouTube link.
+let musicOff = false;
+try { musicOff = !!sessionStorage.getItem('musicOff'); } catch {}
 let fileSound = true, ytSound = false, filePlaying = false, ytPlaying = false;
 try {
   // Before 4.0.18 there was one switch ("music") and a choice of source ("track").
@@ -1734,7 +1826,7 @@ function tone(f, t, len, vol, type) {
 }
 function playMusic() {
   // While the wheel spins only its own sound plays; music returns once the winner is shown.
-  if (spinning) return;
+  if (spinning || musicOff) return;
   if (ytSound && !ytPlaying && ytId(state.yt)) { ytPlaying = true; ytPlay(ytId(state.yt)); }
   if (fileSound && !filePlaying && state.music) {
     filePlaying = true; customEl = customEl || new Audio();
@@ -1767,6 +1859,18 @@ function ytPlay(id) {
   const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
   sc.onerror = () => { ytPlaying = false; status('YouTube is not reachable (no internet?) – music is off.'); };
   document.head.appendChild(sc);
+}
+// Speaker button: the MC silences the background music at once and later resumes it where it stopped.
+// Settings stay as they are; the wheel, drumroll and applause are not affected.
+function setMute(off) {
+  musicOff = off;
+  try { sessionStorage.setItem('musicOff', off ? '1' : ''); } catch {} // kept on reload, music on at the next start
+  if (off) stopMusic(); else playMusic();
+  showMute();
+}
+function showMute() {
+  const b = $('muteBtn'), t = musicOff ? 'Music is off – click to play it again' : 'Turn the background music off (for the MC)';
+  b.classList.toggle('muted', musicOff); b.setAttribute('aria-pressed', musicOff); b.title = t; b.setAttribute('aria-label', t);
 }
 function setSound(file, yt) {
   fileSound = file; ytSound = yt;
@@ -1897,6 +2001,10 @@ function cannons(secs = 7) {
   })(performance.now());
 }
 // Browsers only allow sound after the first click.
+showMute();
+// Lit while full screen is on; goes out when Esc ends it too.
+const showFull = () => { const on = !!document.fullscreenElement; $('fullBtn').classList.toggle('on', on); $('fullBtn').setAttribute('aria-pressed', on); };
+document.addEventListener('fullscreenchange', showFull);
 addEventListener('pointerdown', playMusic);
 
 load(true); setInterval(load, 3000);
