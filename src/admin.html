@@ -144,6 +144,25 @@ body.qrpair .mascot,body.qrone .mascot{visibility:hidden}
 .netbar i,.netbig i{flex:none;width:11px;height:11px;border-radius:50%;background:#f59e0b}
 .netbar.ok{background:#e4fbee;box-shadow:inset 0 0 0 1.5px #4ecb87;color:#0b5a32}.ok>i{background:#16a34a!important}
 .netbar.bad{background:#ffe9e9;box-shadow:inset 0 0 0 1.5px #f08a8a;color:#8f1414}.bad>i{background:#dc2626!important}
+#preBox{z-index:390}
+#preBox .pop{width:1120px;max-height:860px;overflow:auto;text-align:left;font-size:15px;padding:22px 30px}
+#preBox h2{font-size:22px}#preBox h3{font-size:14px;margin:14px 0 8px;color:#2f3c63}
+.precols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.prow{display:flex;gap:10px;padding:8px 12px;margin-bottom:6px;border-radius:10px;background:#fff;align-items:flex-start}
+.prow>i{flex:none;width:22px;height:22px;border-radius:50%;background:#7a7f9a;color:#fff;font:800 13px/22px Inter,sans-serif;text-align:center}
+.prow.ok>i{background:#15803d}.prow.warn>i{background:#b45309}.prow.bad>i{background:#c81e1e}.prow.bad{background:#ffe9e9}
+.prow b{display:block}.prow small{display:block;font-size:13.5px;line-height:1.4;color:#4a4463}
+.prow .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.prow button{padding:.4em .9em;border-radius:9px;color:#fff;font-weight:700;font-size:13.5px;background:#4b55b8}
+.prow button.y{background:#15803d}.prow button.n{background:#c81e1e}
+#preLast{font-size:12.5px}.testbox .pre{background:linear-gradient(180deg,#22c55e,#15803d)}
+#preScreen{display:none;position:fixed;inset:0;z-index:500;background:#17084a;color:#fff;cursor:pointer;place-items:center;text-align:center}
+#preScreen.show{display:grid}
+#preScreen strong{display:block;font:900 calc(80px*var(--fit,1))/1.25 Montserrat,sans-serif;color:#fde047}
+#preScreen p{font-weight:700;font-size:calc(28px*var(--fit,1));margin-top:.7em}
+#preScreen>b{position:absolute;width:calc(110px*var(--fit,1));height:calc(110px*var(--fit,1));border:0 solid #fde047}
+#preScreen>b:nth-child(1){top:0;left:0;border-width:10px 0 0 10px}#preScreen>b:nth-child(2){top:0;right:0;border-width:10px 10px 0 0}
+#preScreen>b:nth-child(3){bottom:0;left:0;border-width:0 0 10px 10px}#preScreen>b:nth-child(4){bottom:0;right:0;border-width:0 10px 10px 0}
 #netBox{z-index:400}
 #netBox .pop{width:640px;max-height:846px;overflow:auto;text-align:left;font-size:15px;padding:22px 28px}
 #netBox h2{font-size:22px}#netBox h3{font-size:14px;margin:14px 0 6px;color:#2f3c63}
@@ -606,6 +625,20 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
     <div class="btns"><button class="next" id="impGo" onclick="doImport()"></button><button class="skip" onclick="hide('importBox')">Cancel</button></div>
   </div>
 </div>
+<div class="overlay" id="preBox" onclick="if (event.target === this) hide('preBox')">
+  <div class="pop">
+    <h2>Pre-event test</h2>
+    <div class="netbig" id="preBig"><i></i><div><b id="preTitle"></b><small id="preSub"></small></div></div>
+    <div class="precols">
+      <div><h3>Automatic (on a copy, your lists do not change)</h3><div id="preAuto"></div></div>
+      <div><h3>You check, on the real TV and Wi-Fi</h3><div id="preHand"></div></div>
+    </div>
+    <div class="btns"><button class="next" id="preRun" onclick="runPre()">↻ Test again</button><button class="skip" onclick="hide('preBox')">Close</button></div>
+  </div>
+</div>
+<div id="preScreen" onclick="this.classList.remove('show')"><b></b><b></b><b></b><b></b>
+  <div><strong>ASWVN083</strong><strong>Nguyễn Thị Phương Anh</strong><p>All 4 yellow corners visible? Can the last row read this name?</p><p>Click anywhere to return</p></div>
+</div>
 <div class="overlay" id="netBox" onclick="if (event.target === this) hide('netBox')">
   <div class="pop">
     <h2>Network check</h2>
@@ -644,6 +677,7 @@ body.qrpair .imp,body.qrpair .iemenu{display:none}
       <div class="testbox">🧪 Test staff: <b id="testCount">0</b> (ASWVN99001–99050)
         <button type="button" class="skip" onclick="testStaff('add')">Add 50 staff + 3 prizes</button>
         <button type="button" class="danger" onclick="testStaff('remove')">Remove test staff</button></div>
+      <div class="testbox"><button type="button" class="skip pre" onclick="openPre()">✅ Pre-event test</button><span id="preLast"></span></div>
     </div>
     <div>
       <h3>🖼 Pictures</h3>
@@ -1229,9 +1263,79 @@ async function newQr(url) {
   const c = document.body.classList, was = c.contains('qrpair') ? ['wifi', 'reg'] : c.contains('qrone') && $('qrPairRow').textContent.includes('Register') ? ['reg'] : null;
   if (was) zoomQr(...was);
 }
-addEventListener('keydown', e => { if (e.key === 'Escape') hide('netBox'); });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('preScreen').classList.contains('show')) $('preScreen').classList.remove('show');
+  else if ($('netBox').classList.contains('show')) hide('netBox');
+  else hide('preBox');
+});
+// Pre-event test: the server tries registration, draws and Excel on a copy of the data; this page
+// checks the pictures and the music; people confirm the phone, the sound and the screen.
+let pre = null; // {rows: automatic results or null while running, sound, screen: '' | 'ok' | 'bad'}
+let preSaved = '';
+// Resolves to whether the browser can show or play the file.
+const loads = (tag, src, event) => new Promise(done => {
+  const el = document.createElement(tag), end = ok => { clearTimeout(t); el.onerror = el[event] = null; if (tag === 'video') { el.removeAttribute('src'); el.load(); } done(ok); };
+  const t = setTimeout(() => end(false), 10000);
+  el[event] = () => end(true); el.onerror = () => end(false); el.muted = true; el.src = src;
+});
+async function preFiles() {
+  const jobs = [], add = (job, t, bad, s = 'bad') => jobs.push(job.then(ok => ok ? {s: 'ok', t, d: ''} : {s, t, d: bad}));
+  if (state.bg) add(state.bgVideo ? loads('video', '/bg?v=' + state.bg, 'onloadeddata') : loads('img', '/bg?v=' + state.bg, 'onload'), 'Background ' + (state.bgVideo ? 'video' : 'picture'), 'This browser cannot show it. Choose another file in Settings.');
+  if (state.hub) add(loads('img', '/hub?v=' + state.hub, 'onload'), 'Wheel avatar', 'This browser cannot show it. Choose another picture in Settings.');
+  if (state.music) add(loads('video', '/music?v=' + state.music, 'onloadedmetadata'), 'Music file', 'This browser cannot play it. Choose an MP3 or MP4 file in Settings.');
+  const yt = ytId(state.yt || '');
+  if (yt) {
+    const at = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+    add(at > 0 ? Promise.resolve(true) : loads('img', `https://i.ytimg.com/vi/${yt}/default.jpg?${Date.now()}`, 'onload'), 'YouTube music', 'YouTube cannot be reached. It needs Internet at the venue; keep a music file as a spare.', 'warn');
+  }
+  return Promise.all(jobs);
+}
+function openPre() { show('preBox'); if (!pre) runPre(); else renderPre(); }
+async function runPre() {
+  if (pre && !pre.rows) return;
+  const mine = pre = {rows: null, sound: '', screen: ''};
+  preSaved = ''; renderPre();
+  let r;
+  try {
+    const files = preFiles();
+    r = await (await fetch('/pretest', {method: 'POST'})).json();
+    while (r.running) { await wait(500); r = await (await fetch('/pretest', {cache: 'no-store'})).json(); }
+    mine.rows = r.rows.concat(await files);
+  } catch { mine.rows = [{s: 'bad', t: 'The app did not answer', d: 'Start asw-event.exe again, then repeat the test.'}]; }
+  renderPre();
+}
+function answerPre(k, v) { pre[k] = v; renderPre(); }
+async function preSound() { ctx(); drumroll(2); await wait(2600); celebrate(false); }
+function renderPre() {
+  const [when, how = ''] = (state.pretest || '').split('|'), [res, part] = how.split(' ');
+  $('preLast').textContent = when ? `Last run: ${when.slice(8, 10)}/${when.slice(5, 7)} ${when.slice(11, 16)} – ${{ok: 'all OK', warn: 'OK with notes', bad: 'has problems'}[res] || ''}${part ? ' (not finished)' : ''}` : 'Not run yet. Run it at the venue.';
+  if (!pre) return;
+  const n = state.net, wifi = !$('netWarn').hidden;
+  const hand = [
+    {k: 'phone', s: wifi ? 'bad' : n.seen ? 'ok' : '', t: 'A phone can open the registration page', d: wifi ? $('netWarn').textContent : n.seen ? `${n.seen} phone${n.seen > 1 ? 's' : ''} got in at ${n.url}` : 'Join the event Wi-Fi with one phone and scan the code. This turns green by itself.', acts: '<button onclick="openNet()">Show the QR codes</button>'},
+    {k: 'sound', s: pre.sound, t: 'Sound from the TV or speakers', d: pre.sound === 'bad' ? 'Click the speaker icon in the Windows taskbar, choose the TV or speaker as output, turn the volume up and play it again.' : 'Drumroll, then applause. The whole room should hear it.', acts: '<button onclick="preSound()">▶ Play</button>'},
+    {k: 'screen', s: pre.screen, t: 'Picture on the TV', d: pre.screen === 'bad' ? 'Edges cut off: set the TV picture size to “Just scan” or “Screen fit”. Also click Full at the top.' : 'Shows a test picture on the whole page. Click Full first.', acts: '<button onclick="$(\'preScreen\').classList.add(\'show\')">Show test picture</button>'},
+  ];
+  const row = x => `<div class="prow ${x.s}"><i>${{ok: '✓', warn: '!', bad: '✕'}[x.s] || '?'}</i><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}${x.acts ? `<div class="acts">${x.acts}${x.k === 'phone' ? '' : `<button class="y" onclick="answerPre('${x.k}','ok')">Yes, good</button><button class="n" onclick="answerPre('${x.k}','bad')">No</button>`}</div>` : ''}</div></div>`;
+  const order = {bad: 0, warn: 1, ok: 2};
+  const html = pre.rows ? [...pre.rows].sort((a, b) => order[a.s] - order[b.s]).map(row).join('') : '<div class="prow"><i>…</i><div><b>Testing registration, draws and Excel…</b><small>This takes a few seconds.</small></div></div>';
+  if ($('preAuto').dataset.html !== html) $('preAuto').innerHTML = $('preAuto').dataset.html = html;
+  const hands = hand.map(row).join('');
+  if ($('preHand').dataset.html !== hands) $('preHand').innerHTML = $('preHand').dataset.html = hands;
+  const all = [...pre.rows || [], ...hand], count = s => all.filter(x => x.s === s).length;
+  const bad = count('bad'), warn = count('warn'), todo = hand.filter(x => !x.s).length;
+  const s = v => v === 1 ? '' : 's';
+  $('preRun').disabled = !pre.rows;
+  $('preBig').className = 'netbig ' + (!pre.rows ? '' : bad ? 'bad' : todo || warn ? '' : 'ok');
+  $('preTitle').textContent = !pre.rows ? 'Testing…' : bad ? `${bad} problem${s(bad)} to fix` : todo ? `Automatic part is fine – ${todo} check${s(todo)} left for you` : warn ? `Ready, with ${warn} note${s(warn)}` : 'Everything is ready';
+  $('preSub').textContent = 'Uses the saved settings. Save first if you have just changed them.';
+  if (!pre.rows) return;
+  const result = (bad ? 'bad' : warn ? 'warn' : 'ok') + (todo ? ' part' : '');
+  if (result !== preSaved) { preSaved = result; fetch('/pretest/done', {method: 'POST', body: new URLSearchParams({result})}).then(() => load(true)); }
+}
 function renderReg() {
-  renderNet();
+  renderNet(); renderPre();
   $('ssid').textContent = state.ssid || '(set in Settings)'; $('pass').textContent = state.pass || '–';
   $('undoBtn').hidden = !state.canUndo;
   $('wqr').hidden = $('qzBoth').hidden = !state.ssid;

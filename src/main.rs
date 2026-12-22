@@ -12,6 +12,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Request, Response, Server};
 
+mod pretest;
+
 const PORT: u16 = 8090;
 const PEOPLE: &str = "asw-event-data.txt"; // time, staff id, name, email (optional, newer files)
 const PRIZES: &str = "asw-event-prizes.txt"; // prize, quantity, value, spins (in draw order)
@@ -91,6 +93,9 @@ fn game_key(key: &str, g: u32) -> String {
 const DATA_DIR: &str = "asw-event-data";
 
 fn exe_dir() -> PathBuf {
+    if let Some(dir) = pretest::DIR.get() {
+        return dir.clone(); // the test copy never sees the real data
+    }
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
@@ -443,6 +448,9 @@ fn now() -> String {
 }
 
 fn main() {
+    if pretest::is_test_copy() {
+        return;
+    }
     let admin = format!("http://127.0.0.1:{PORT}/admin");
     let server = match Server::http(("0.0.0.0", PORT)) {
         Ok(s) => s,
@@ -674,8 +682,18 @@ fn open(url: &str) {
     println!("{url}");
 }
 
+/// Who sent a request. Only in the pre-event test copy may a header stand in for a phone's address.
+fn peer(req: &Request) -> Option<IpAddr> {
+    if pretest::DIR.get().is_some() {
+        if let Some(h) = req.headers().iter().find(|h| h.field.equiv("X-Phone")) {
+            return h.value.as_str().parse().ok();
+        }
+    }
+    req.remote_addr().map(|a| a.ip())
+}
+
 fn handle(mut req: Request) -> std::io::Result<()> {
-    let local = req.remote_addr().is_some_and(|a| a.ip().is_loopback());
+    let local = peer(&req).is_some_and(|ip| ip.is_loopback());
     let url = req.url().split('?').next().unwrap_or("").to_string();
     // Uploads (raw bytes; an empty body removes the file) and their downloads.
     let file = match url.as_str() {
@@ -766,9 +784,7 @@ fn handle(mut req: Request) -> std::io::Result<()> {
             // One phone registers one Staff ID: by its cookie and by its Wi-Fi address (which a
             // private tab or another browser does not change). The organiser's own PC is exempt,
             // and turning this off lets someone register a colleague whose phone broke.
-            let ip = req
-                .remote_addr()
-                .map(|a| a.ip())
+            let ip = peer(&req)
                 .filter(|a| !a.is_loopback())
                 .map(|a| a.to_string());
             if setting("one_device") != "off" {
@@ -843,6 +859,16 @@ fn handle(mut req: Request) -> std::io::Result<()> {
         }
         (Method::Post, "/net") if local => {
             set(&[("net", &f("net"))])?;
+            req.respond(Response::empty(204))
+        }
+        (Method::Get, "/pretest") if local => req.respond(json(pretest::json_text())),
+        (Method::Post, "/pretest") if local => {
+            pretest::start();
+            req.respond(json(pretest::json_text()))
+        }
+        // The page adds what only people can judge (sound, screen) and reports the outcome.
+        (Method::Post, "/pretest/done") if local => {
+            set(&[("pretest", &format!("{}|{}", now(), f("result")))])?;
             req.respond(Response::empty(204))
         }
         (Method::Post, "/settings") if local => {
@@ -1750,8 +1776,9 @@ fn state_json() -> String {
         })
         .collect();
     format!(
-        "{{\"net\":{},\"musicVideo\":{},\"games\":[{}],\"game\":{},\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"askName\":{},\"oneDevice\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
+        "{{\"net\":{},\"pretest\":{},\"musicVideo\":{},\"games\":[{}],\"game\":{},\"tests\":{},\"title\":{},\"ssid\":{},\"pass\":{},\"winnerSpin\":{},\"mascot\":{},\"askEmail\":{},\"askName\":{},\"oneDevice\":{},\"chars\":{},\"phrases\":{},\"regOpen\":{},\"closeAt\":{},\"now\":{},\"remote\":{},\"bg\":{},\"music\":{},\"hub\":{},\"bgVideo\":{},\"round\":{},\"repeatWin\":{},\"contMins\":{},\"contPhrases\":{},\"winPhrases\":{},\"yt\":{},\"canUndo\":{},\"history\":[{}],\"theme\":{},\"absentSecs\":{},\"people\":[{}],\"prizes\":[{}]}}",
         net_json(),
+        js(&setting("pretest")),
         music_is_video(),
         per_game.join(","),
         game(),

@@ -32,3 +32,4 @@ All data (staff, prizes, winners, settings, background, music) is kept in the fo
 The **speaker button** next to Settings turns the background music (YouTube and file) off and on again at once, for the MC; draw sounds stay on.
 **Network check** (under the QR code) turns green once a phone has opened the registration page, lets you choose the network when the computer has several, and the QR code follows a change of address by itself.
 The admin page only opens on the laptop itself.
+**Settings → Pre-event test**: run it at the venue. On a temporary copy of the data it registers 100 simulated phones, draws every prize that is left and makes the Excel file; you then confirm a real phone, the sound and the TV picture. The real lists are not changed.
