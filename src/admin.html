@@ -727,9 +727,10 @@ const nfc = o => new URLSearchParams([...new URLSearchParams(o)].map(([k, v]) =>
 // with the name along the radius and the font shrinking to fit the slice.
 let sliceIds = [], holdWheel = false, turning = false; // turning: the wheel is moving to the winner
 let pranking = false; // a prank has labels hidden: do not redraw the wheel under it
+const inDraw = p => !p.prizes.length && !p.absent && !p.past.length; // can still win
 function wheelFromList() {
   if (pranking) return;
-  const pool = listPeople().filter(p => !p.prizes.length && !p.absent && !p.past.length);
+  const pool = listPeople().filter(inDraw);
   if (!pool.length) return drawWheel(Array(12).fill('🎁'), []);
   drawWheel(pool.map(p => p.name), pool.map(p => p.id));
 }
@@ -757,9 +758,14 @@ const chosenPrize = () => state.prizes.find(p => p.name === $('prize').value) ||
 let tabId = Math.random().toString(36).slice(2);
 addEventListener('pagehide', () => navigator.sendBeacon('/bye?tab=' + tabId));
 addEventListener('pageshow', e => { if (e.persisted) { tabId = Math.random().toString(36).slice(2); load(true); } });
+let loadSeq = 0, loadShown = 0;
 async function load(force) {
+  const seq = ++loadSeq;
   try {
-    const r = await fetch('/state?tab=' + tabId), text = await r.text();
+    // With a time limit, and never letting an older answer that arrives late replace a newer one.
+    const r = await fetch('/state?tab=' + tabId, {signal: AbortSignal.timeout(10000)}), text = await r.text();
+    if (seq < loadShown) return;
+    loadShown = seq;
     if (text === lastJson && !force) return;
     const was = state.game; lastJson = text; state = JSON.parse(text.normalize('NFC'));
     // The other game has its own people: no welcome banners for them, no old shuffle order.
@@ -838,7 +844,8 @@ async function delPerson(id) {
   load(true);
 }
 async function setGame(g) {
-  if (g === state.game || spinning) return;
+  if (g === state.game) return;
+  if (spinning) return status('Wait until the wheel stops, then change the game');
   await fetch('/game', {method: 'POST', body: new URLSearchParams({game: g})});
   $('prize').value = ''; await load(true); status(`✔ Game ${state.game}`);
 }
@@ -860,9 +867,11 @@ function renderPrizes() {
   if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
   if (!spinning) showNow();
 }
+// Why nobody can be drawn in this game (empty when someone can).
+const nobody = () => state.people.some(inDraw) ? '' : state.people.length ? `Everyone in Game ${state.game} has won or is absent` : `Game ${state.game} has no staff yet – import a list`;
 function showNow() {
-  const p = chosenPrize();
-  $('now').innerHTML = p ? `Now drawing: <b>${esc(p.name)}</b>${p.value ? ' – ' + esc(p.value) : ''} <small>(${p.winners.length + 1}/${p.qty})</small>` : (state.prizes.length ? 'All prizes have been drawn 🎉' : 'Add prizes to start');
+  const p = chosenPrize(), none = p && nobody();
+  $('now').innerHTML = none ? `⚠ <b>${esc(none)}</b>` : p ? `Now drawing: <b>${esc(p.name)}</b>${p.value ? ' – ' + esc(p.value) : ''} <small>(${p.winners.length + 1}/${p.qty})</small>` : (state.prizes.length ? 'All prizes have been drawn 🎉' : 'Add prizes to start');
 }
 // Drag a prize row onto another row to change the draw order.
 $('prizeRows').addEventListener('dragstart', e => { const tr = e.target.closest('tr'); dragFrom = tr && +tr.dataset.i; e.dataTransfer.effectAllowed = 'move'; });
@@ -951,16 +960,45 @@ async function spin() {
   if (spinning) return;
   const p = chosenPrize();
   if (!p) return status(state.prizes.length ? 'All prizes have been drawn' : 'Add a prize first');
+  if (!state.remote && nobody()) return status(nobody());
+  spinning = true;
+  let won = null;
+  try { won = await drawOne(p); } catch (e) { console.error(e); status('⚠ The draw did not start – press Spin again'); }
+  // Whatever went wrong on the way, the page must stay usable without a reload.
+  turning = spinning = pranking = false; $('spin').disabled = false; document.body.classList.remove('spinning', 'suspense');
+  if (!won) { holdWheel = false; MS.forEach(m => m.busy = false); playMusic(); return load(true); }
+  fetch('/shown', {method: 'POST'}).catch(() => {}); // phones may show the winner now
+  await showWinner(...won);
+}
+// Asks the app for a winner. If the answer is lost, the winner may still be recorded: look it up, never draw twice.
+async function askWinner(p) {
+  try {
+    const res = await fetch('/draw', {method: 'POST', body: new URLSearchParams({prize: p.name}), signal: AbortSignal.timeout(10000)}), text = await res.text();
+    return res.ok ? text.split('\t') : (status(text), null);
+  } catch (e) {
+    const now = JSON.parse((await (await fetch('/state?tab=' + tabId, {signal: AbortSignal.timeout(10000)})).text()).normalize('NFC'));
+    const q = now.game === state.game && now.prizes.find(x => x.name === p.name);
+    if (!q || q.winners.length <= p.winners.length) throw e;
+    const w = q.winners.at(-1);
+    return [p.name, w.id, w.name];
+  }
+}
+// Draws and turns the wheel; the winner as [prize, id, name], or null if nobody was drawn (the reason is in the status).
+async function drawOne(p) {
+  $('spin').disabled = true;
   // A prank on screen: put every name back first, then shuffle, then spin.
-  if (prankJob) { spinning = true; await prankJob.cancel(); shuffle(); spinning = false; }
-  closeZoom(); stopCont(); holdWheel = true; spinning = true; stopMusic(); $('spin').disabled = true; document.body.classList.add("spinning"); fold(true);
+  if (prankJob) { await Promise.race([prankJob.cancel(), wait(2000)]); shuffle(); }
+  closeZoom(); stopCont(); holdWheel = true; stopMusic(); document.body.classList.add("spinning"); fold(true);
   // The mascot show must never block the draw: give up on it after 12 s or on any error.
   try { await Promise.race([mascotPress(), wait(12000)]); } catch (e) { console.error(e); }
   requestAnimationFrame(follow); $('chase').classList.add('on'); requestAnimationFrame(chase); status('Spinning…');
-  const body = new URLSearchParams({prize: p.name});
-  const res = await fetch('/draw', {method: 'POST', body}), text = await res.text();
-  if (!res.ok) { holdWheel = false; MS.forEach(m => m.busy = false); spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); playMusic(); return status(text); }
-  const [prize, id, name] = text.split('\t'); drawn = id;
+  const won = await askWinner(p);
+  // The winner is recorded from here on, so a fault in the show goes straight to the result.
+  if (won) try { await turnWheel(p, won); } catch (e) { console.error(e); }
+  return won;
+}
+async function turnWheel(p, [prize, id]) {
+  drawn = id;
   pranking = false; wheelFromList(); turning = true;
   const at = Math.max(0, sliceIds.indexOf(id));
   // Extra spins: slow down as if stopping, then take off again before the real stop.
@@ -995,20 +1033,21 @@ async function spin() {
     turnTo(at, 11, 8);
     await wait(8200);
   }
-  fetch('/shown', {method: 'POST'}); // phones may show the winner now
-  turning = false; spinning = false; $('spin').disabled = false; document.body.classList.remove("spinning"); await load(true); showNow();
+}
+async function showWinner(prize, id, name) {
+  await load(true); showNow();
   const wr = [...$('rows').rows].find(r => r.cells[1] && r.cells[1].textContent === id);
   if (wr) { wr.classList.add('flash'); $('list').scrollTop = wr.offsetTop - $('list').clientHeight / 2; }
   $('rPrize').textContent = '🏆 ' + prize; $('rName').textContent = name; $('rId').textContent = id;
   $('skipBtn').disabled = false; $('testBtn').disabled = false;
   $('testBtn').onclick = async () => {
     stopCd(); $('testBtn').disabled = true;
-    await fetch('/undo', {method: 'POST', body: new URLSearchParams({prize, id})});
+    try { await fetch('/undo', {method: 'POST', body: new URLSearchParams({prize, id})}); } catch { $('testBtn').disabled = false; return alert('Not saved – press Skip (test) again.'); }
     closeResult(); status('Test spin – not recorded');
   };
   $('skipBtn').onclick = async () => {
     stopCd(); $('skipBtn').disabled = true;
-    await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})});
+    try { await fetch('/skip', {method: 'POST', body: new URLSearchParams({prize, id})}); } catch { $('skipBtn').disabled = false; return alert('Not saved – press Skip (absent) again.'); }
     closeResult(); status('Skipped – spin again');
   };
   $('result').classList.add('show'); startCd(); confetti(); mascotCheer(name, prize); const final = !nextPrize(); celebrate(final); if (final) storm();
@@ -1017,8 +1056,9 @@ async function spin() {
 
 async function closeResult() {
   stopCd(); hide('result'); holdWheel = false; await load(true);
+  const g = state.game; // not after moving on to another game
   // Last prize done: after ~5 s ask whether to add prizes and go on.
-  if (state.prizes.length && !nextPrize()) setTimeout(() => { if (!nextPrize() && !spinning) askMore(); }, 5000);
+  if (state.prizes.length && !nextPrize()) setTimeout(() => { if (g === state.game && !nextPrize() && !spinning) askMore(); }, 5000);
 }
 // "Quay tiếp": archive this round's prizes (results are kept for Excel), start an empty round,
 // and run a countdown while the organisers add new prizes.
@@ -1571,10 +1611,9 @@ async function doImport() {
       added = (await r.json()).added;
     }
     if (imp.prizes.length) await importPrizes();
-    hide('importBox'); await load(true);
+    hide('importBox'); editing = null; await load(true); // a row left in edit mode would keep the old list on screen
     status('✔ Imported ' + [added && `${added} people`, imp.prizes.length && `${imp.prizes.length} prizes`].filter(Boolean).join(' + '));
-  } catch (e) { await load(true); alert('Import failed: ' + e.message); $('impGo').disabled = false; }
-  bulk = false;
+  } catch (e) { await load(true); alert('Import failed: ' + e.message); $('impGo').disabled = false; } finally { bulk = false; }
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') hide('importBox'); });
 async function resetList() {
@@ -1607,6 +1646,7 @@ async function setTimer() {
 }
 async function toggleReg() {
   if (state.regOpen && !confirm('Close registration now?')) return;
+  editing = null;
   await fetch('/registration', {method: 'POST', body: new URLSearchParams({action: state.regOpen ? 'close' : 'open'})}); load(true);
 }
 
@@ -1931,7 +1971,7 @@ function tone(f, t, len, vol, type) {
 function playMusic() {
   // While the wheel spins only its own sound plays; music returns once the winner is shown.
   if (spinning || musicOff) return;
-  if (ytSound && !ytPlaying && ytId(state.yt)) { ytPlaying = true; ytPlay(ytId(state.yt)); }
+  if (ytSound && !ytPlaying && ytId(state.yt)) { ytPlaying = true; try { ytPlay(ytId(state.yt)); } catch (e) { console.error(e); } }
   if (fileSound && !filePlaying && state.music) {
     filePlaying = true; customEl = customEl || new Audio();
     const src = '/music?v=' + state.music;
@@ -1939,7 +1979,7 @@ function playMusic() {
     customEl.loop = true; customEl.volume = 1; customEl.play().catch(() => filePlaying = false);
   }
 }
-function stopMusic() { if (customEl) customEl.pause(); if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); filePlaying = ytPlaying = false; }
+function stopMusic() { if (customEl) customEl.pause(); try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) { console.error(e); } filePlaying = ytPlaying = false; }
 // YouTube: a hidden player that only gives sound. Needs internet; without it nothing plays.
 let ytPlayer = null, ytWant = '';
 function ytId(url) {
